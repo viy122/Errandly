@@ -482,6 +482,16 @@ void main() {
           tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
           await tester.pumpAndSettle();
           final button = find.widgetWithText(FilledButton, 'Continue');
+          final viewport = tester.getRect(find.byType(SingleChildScrollView));
+          expect(
+            viewport.bottom,
+            lessThanOrEqualTo(tester.getTopLeft(button).dy),
+          );
+          if (size.height >= 640) {
+            final confirm = tester.getRect(registrationField('confirm'));
+            expect(confirm.bottom, lessThanOrEqualTo(viewport.bottom));
+            expect(confirm.top, greaterThanOrEqualTo(viewport.top));
+          }
           expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
           expect(
             tester.getBottomRight(button).dy,

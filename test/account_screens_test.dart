@@ -139,7 +139,7 @@ void main() {
                 .dy;
             final end = find.text(
               tab == 1
-                  ? 'Post an errand'
+                  ? 'Status'
                   : tab == 3
                   ? 'All activity'
                   : 'Log out',
@@ -183,7 +183,8 @@ void main() {
       await tester.pumpAndSettle();
       await selectErrandStatus(tester, 'Posted');
       expect(find.text('No posted errands yet'), findsOneWidget);
-      expect(find.byKey(const ValueKey('my-errands-post')), findsOneWidget);
+      expect(find.byKey(const ValueKey('my-errands-post')), findsNothing);
+      expect(find.byKey(const ValueKey('nav-2')), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },

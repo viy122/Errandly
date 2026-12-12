@@ -6,6 +6,7 @@ import '../models/entities.dart';
 import '../models/wallet_rates.dart';
 import '../state/errand_store.dart';
 import 'components.dart';
+import 'design_tokens.dart';
 
 class WalletTopUp extends StatefulWidget {
   const WalletTopUp({super.key, required this.store});
@@ -91,7 +92,7 @@ class _WalletTopUpState extends State<WalletTopUp> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 460),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(22, 12, 22, 22),
+            padding: const EdgeInsets.fromLTRB(18, 4, 18, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -110,7 +111,7 @@ class _WalletTopUpState extends State<WalletTopUp> {
                         review ? 'Confirm top up' : 'Top up',
                         textAlign: TextAlign.center,
                         style: const TextStyle(
-                          fontSize: 13,
+                          fontSize: 16,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -121,15 +122,12 @@ class _WalletTopUpState extends State<WalletTopUp> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 8),
                 if (!review) ...[
-                  Text(
+                  _MethodLabel(
                     labels[selected],
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 25,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    longest: labels.last,
+                    style: AppText.heading.copyWith(fontSize: 22),
                   ),
                   const SizedBox(height: 6),
                   const Text(
@@ -137,7 +135,7 @@ class _WalletTopUpState extends State<WalletTopUp> {
                     textAlign: TextAlign.center,
                     style: TextStyle(color: muted, fontSize: 12),
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 12),
                   SizedBox(
                     height: 290,
                     child: PageView.builder(
@@ -180,9 +178,9 @@ class _WalletTopUpState extends State<WalletTopUp> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  const SizedBox(height: 4),
+                  Wrap(
+                    alignment: WrapAlignment.center,
                     children: [
                       for (var index = 0; index < methods.length; index++)
                         Semantics(
@@ -192,15 +190,21 @@ class _WalletTopUpState extends State<WalletTopUp> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                AnimatedContainer(
-                                  duration: const Duration(milliseconds: 250),
-                                  width: selected == index ? 16 : 5,
-                                  height: 5,
-                                  decoration: BoxDecoration(
-                                    color: selected == index
-                                        ? ink
-                                        : const Color(0xFFD5D9D6),
-                                    borderRadius: BorderRadius.circular(5),
+                                SizedBox(
+                                  width: 16,
+                                  child: Center(
+                                    child: AnimatedContainer(
+                                      duration: AppMotion.duration(context),
+                                      curve: AppMotion.curve,
+                                      width: selected == index ? 16 : 5,
+                                      height: 5,
+                                      decoration: BoxDecoration(
+                                        color: selected == index
+                                            ? ink
+                                            : const Color(0xFFD5D9D6),
+                                        borderRadius: BorderRadius.circular(5),
+                                      ),
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 6),
@@ -208,7 +212,7 @@ class _WalletTopUpState extends State<WalletTopUp> {
                                   index == 0 ? 'GCash' : 'Card',
                                   style: TextStyle(
                                     color: selected == index ? ink : muted,
-                                    fontSize: 11,
+                                    fontSize: 12,
                                   ),
                                 ),
                               ],
@@ -217,18 +221,33 @@ class _WalletTopUpState extends State<WalletTopUp> {
                         ),
                     ],
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 4),
                   Wrap(
                     alignment: WrapAlignment.center,
                     spacing: 8,
-                    runSpacing: 8,
+                    runSpacing: 4,
                     children: [
                       for (final amount in [100.0, 200.0, 500.0, 1000.0])
                         ChoiceChip(
+                          showCheckmark: false,
+                          labelPadding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                          ),
+                          labelStyle: TextStyle(
+                            fontFamily: AppText.font,
+                            fontFamilyFallback: const ['Manrope'],
+                            fontSize: 14,
+                            color: pesos == amount ? Colors.white : ink,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          side: BorderSide(
+                            color: pesos == amount ? teal : line,
+                          ),
+                          backgroundColor: Colors.white,
                           label: Text('₱${money(amount)}'),
                           selected: pesos == amount,
                           onSelected: (_) => setState(() => pesos = amount),
-                          selectedColor: pale,
+                          selectedColor: teal,
                         ),
                     ],
                   ),
@@ -257,9 +276,8 @@ class _WalletTopUpState extends State<WalletTopUp> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 22),
                 ],
-                const SizedBox(height: 16),
+                const SizedBox(height: 10),
                 Panel(
                   color: const Color(0xFFF8F9F6),
                   padding: 14,
@@ -267,11 +285,24 @@ class _WalletTopUpState extends State<WalletTopUp> {
                     children: [
                       infoRow('Processing fee (test mode)', '₱0'),
                       infoRow('Minimum top up', '₱100'),
-                      infoRow('You pay in pesos', '₱${money(pesos)}'),
-                      infoRow(
-                        'Coins added to wallet',
-                        coinsLabel,
-                        strong: true,
+                      const Divider(height: 12),
+                      AnimatedSwitcher(
+                        duration: AppMotion.duration(context),
+                        child: Column(
+                          key: ValueKey(pesos),
+                          children: [
+                            infoRow(
+                              'You pay in pesos',
+                              '₱${money(pesos)}',
+                              strong: true,
+                            ),
+                            infoRow(
+                              'Coins added to wallet',
+                              coinsLabel,
+                              strong: true,
+                            ),
+                          ],
+                        ),
                       ),
                       if (review) infoRow('Payment method', labels[selected]),
                     ],
@@ -281,7 +312,7 @@ class _WalletTopUpState extends State<WalletTopUp> {
                 const Text(
                   'Simulated payment only. No real money will be charged.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: muted, fontSize: 10, height: 1.5),
+                  style: TextStyle(color: muted, fontSize: 12, height: 1.45),
                 ),
                 if (error != null) ...[
                   const SizedBox(height: 12),
@@ -294,7 +325,7 @@ class _WalletTopUpState extends State<WalletTopUp> {
                     ),
                   ),
                 ],
-                const SizedBox(height: 18),
+                const SizedBox(height: 12),
                 FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: ink,
@@ -311,10 +342,14 @@ class _WalletTopUpState extends State<WalletTopUp> {
                           height: 20,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : Text(
-                          review
-                              ? 'Confirm simulated top up'
-                              : 'Continue with ${labels[selected]}',
+                      : review
+                      ? const Text(
+                          'Confirm simulated top up',
+                          textAlign: TextAlign.center,
+                        )
+                      : _MethodLabel(
+                          'Continue with ${labels[selected]}',
+                          longest: 'Continue with ${labels.last}',
                         ),
                 ),
                 TextButton(
@@ -332,6 +367,39 @@ class _WalletTopUpState extends State<WalletTopUp> {
       ),
     );
   }
+}
+
+class _MethodLabel extends StatelessWidget {
+  const _MethodLabel(this.label, {required this.longest, this.style});
+  final String label, longest;
+  final TextStyle? style;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: longest,
+          style: DefaultTextStyle.of(context).style.merge(style),
+        ),
+        textScaler: MediaQuery.textScalerOf(context),
+        textDirection: Directionality.of(context),
+      )..layout(maxWidth: box.maxWidth);
+      final height = painter.height;
+      painter.dispose();
+      return SizedBox(
+        height: height,
+        child: AnimatedSwitcher(
+          duration: AppMotion.duration(context),
+          child: Text(
+            label,
+            key: ValueKey(label),
+            style: style,
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+    },
+  );
 }
 
 class PaymentChoiceCard extends StatelessWidget {

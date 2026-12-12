@@ -21,7 +21,7 @@ class ErrandCard extends StatelessWidget {
       Expanded(
         child: Text(
           address,
-          style: const TextStyle(fontSize: 12, color: homeInk),
+          style: const TextStyle(fontSize: 13, color: homeInk),
         ),
       ),
     ],
@@ -51,16 +51,21 @@ class ErrandCard extends StatelessWidget {
                 const StatusPill('Urgent', icon: Icons.schedule_outlined),
               if (!e.available) StatusPill(e.label),
               Text(
-                '${age}m ago',
-                style: const TextStyle(fontSize: 10, color: homeMuted),
+                age < 60
+                    ? '${age}m ago'
+                    : age < 1440
+                    ? '${age ~/ 60}h ago'
+                    : MaterialLocalizations.of(context)
+                          .formatShortDate(e.postedAt.toLocal()),
+                style: const TextStyle(fontSize: 12, color: homeMuted),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Text(
             e.title,
             style: const TextStyle(
-              fontSize: 18,
+              fontSize: 17,
               fontWeight: FontWeight.w600,
               color: homeInk,
             ),
@@ -130,16 +135,16 @@ class ErrandCard extends StatelessWidget {
               children: [
                 routeLine(e.pickup, Icons.location_on_outlined),
                 const SizedBox(height: 8),
-                routeLine(e.destination, Icons.arrow_forward),
+                routeLine(e.destination, Icons.flag_outlined),
                 const SizedBox(height: 8),
                 Text(
                   '${distanceLabel(e.distance)} trip - ${e.distanceSource == 'osrm_driving' ? 'car-road estimate' : 'requester estimate'}',
-                  style: const TextStyle(fontSize: 10, color: homeMuted),
+                  style: const TextStyle(fontSize: 12, color: homeMuted),
                 ),
                 if (store.browsingPosition != null && e.pickupPoint != null)
                   Text(
                     '${distanceLabel(store.browsingPosition!.metersTo(e.pickupPoint!))} to pickup - straight line',
-                    style: const TextStyle(fontSize: 10, color: homeGreen),
+                    style: const TextStyle(fontSize: 12, color: homeGreen),
                   ),
               ],
             ),
@@ -149,7 +154,7 @@ class ErrandCard extends StatelessWidget {
             'Due ${deadlineLabel(e.deadline)}',
             style: const TextStyle(fontSize: 11, color: homeMuted),
           ),
-          const Divider(height: 24),
+          const Divider(height: 18),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -198,7 +203,7 @@ class ErrandCard extends StatelessWidget {
                     Text(
                       'Cash-out \u20b1${money(WalletRates.pesosForCashOut(e.fee))}',
                       textAlign: TextAlign.right,
-                      style: const TextStyle(fontSize: 10, color: homeMuted),
+                      style: const TextStyle(fontSize: 12, color: homeMuted),
                     ),
                   ],
                 ),

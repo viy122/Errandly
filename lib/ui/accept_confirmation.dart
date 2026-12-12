@@ -65,6 +65,7 @@ class AcceptConfirmation extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: FilledButton(
+                key: const ValueKey('job-confirm-accept'),
                 onPressed: () => Navigator.pop(context, true),
                 child: const Text('Yes, accept'),
               ),

@@ -270,6 +270,17 @@ class _ProofUploadPanelState extends State<ProofUploadPanel> {
         ],
         for (final kind in kinds) ...[
           compactUploadRow(kind, working),
+          if (widget.delivery &&
+              widget.picker != null &&
+              selected[kind] != null)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.memory(
+                selected[kind]!.bytes,
+                height: 148,
+                fit: BoxFit.cover,
+              ),
+            ),
           if (selected.containsKey(kind))
             Align(
               alignment: Alignment.centerRight,
@@ -303,6 +314,7 @@ class _ProofUploadPanelState extends State<ProofUploadPanel> {
             ),
           ),
         AsyncActionButton(
+          key: const ValueKey('proof-save'),
           label: widget.delivery
               ? 'Save delivery photo'
               : e.actualCost == null

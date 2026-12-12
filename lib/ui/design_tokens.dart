@@ -10,6 +10,9 @@ abstract final class AppColors {
   static const sage = Color(0xFFE9F0E9);
   static const border = Color(0xFFDDE3DD);
   static const accent = Color(0xFFD8EF8C);
+  static const honey = Color(0xFFFFEBC2);
+  static const ochre = Color(0xFF794900);
+  static const danger = Color(0xFFA0372D);
   static const amber = Color(0xFFF2B544);
 }
 
@@ -28,12 +31,14 @@ abstract final class AppText {
   static const font = 'Poppins';
   static const heading = TextStyle(
     fontSize: 24,
+    letterSpacing: -.55,
     height: 1.3,
     fontWeight: FontWeight.w600,
     color: AppColors.ink,
   );
   static const title = TextStyle(
     fontSize: 18,
+    letterSpacing: -.35,
     height: 1.4,
     fontWeight: FontWeight.w600,
     color: AppColors.ink,
@@ -55,5 +60,17 @@ abstract final class AppText {
     height: 1.5,
     fontWeight: FontWeight.w400,
     color: AppColors.muted,
+  );
+}
+
+abstract final class AppMotion {
+  static const curve = Curves.easeOutCubic;
+  static Duration duration(BuildContext context, [int ms = 220]) =>
+      MediaQuery.disableAnimationsOf(context)
+      ? Duration.zero
+      : Duration(milliseconds: ms);
+  static AnimationStyle sheet(BuildContext context) => AnimationStyle(
+    duration: duration(context, 300),
+    reverseDuration: duration(context),
   );
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'design_tokens.dart';
+import 'wallet_surface.dart';
 
 import '../models/entities.dart';
 import '../state/errand_store.dart';
@@ -20,14 +21,14 @@ class RunnerFindHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     key: const ValueKey('runner-find-header'),
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
     color: AppColors.background,
     child: Row(
       children: [
         Image.asset(
           mascotAsset,
-          width: 56,
-          height: 56,
+          width: 50,
+          height: 50,
           fit: BoxFit.contain,
           semanticLabel: 'Errandly',
         ),
@@ -73,6 +74,7 @@ class RunnerFeedSummary extends StatelessWidget {
     children: [
       HomeSurface(
         key: const ValueKey('runner-active-jobs'),
+        padding: 12,
         onTap: onJobs,
         child: Row(
           children: [
@@ -103,40 +105,11 @@ class RunnerFeedSummary extends StatelessWidget {
           ],
         ),
       ),
-      const SizedBox(height: 4),
-      TextButton(
+      const SizedBox(height: 12),
+      BalanceBanner(
         key: const ValueKey('runner-wallet'),
-        onPressed: onWallet,
-        child: Row(
-          children: [
-            const Icon(
-              Icons.account_balance_wallet_outlined,
-              size: 18,
-              color: homeGreen,
-            ),
-            const SizedBox(width: 8),
-            const Expanded(
-              child: Text(
-                'Wallet balance',
-                style: TextStyle(fontSize: 12, color: homeMuted),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                '${money(store.wallet.available)} CY',
-                textAlign: TextAlign.right,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: homeInk,
-                ),
-              ),
-            ),
-            const SizedBox(width: 4),
-            const Icon(Icons.chevron_right, size: 18, color: homeGreen),
-          ],
-        ),
+        value: '${money(store.wallet.available)} CY',
+        onTap: onWallet,
       ),
     ],
   );

@@ -19,7 +19,7 @@ class PurchasePaymentChoices extends StatelessWidget {
     children: [
       const Text(
         'Purchase budget payment (pesos)',
-        style: TextStyle(fontWeight: FontWeight.w700),
+        style: TextStyle(fontWeight: FontWeight.w600),
       ),
       const SizedBox(height: 10),
       for (final option in ['GCash Simulation', 'Debit / Card Simulation']) ...[
@@ -27,6 +27,9 @@ class PurchasePaymentChoices extends StatelessWidget {
           checked: value == option,
           inMutuallyExclusiveGroup: true,
           child: Material(
+            animationDuration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 200),
             color: value == option ? pale : Colors.white,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
@@ -39,14 +42,18 @@ class PurchasePaymentChoices extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
               onTap: () => onChanged(option),
               child: Padding(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
                 child: Row(
                   children: [
                     Icon(
-                      value == option
-                          ? Icons.radio_button_checked
-                          : Icons.radio_button_off,
-                      color: value == option ? teal : muted,
+                      option.startsWith('GCash')
+                          ? Icons.phone_android_rounded
+                          : Icons.credit_card_rounded,
+                      size: 21,
+                      color: teal,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -60,17 +67,27 @@ class PurchasePaymentChoices extends StatelessWidget {
                               fontSize: 13,
                             ),
                           ),
+                          Text(
+                            '₱${money(amount)}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: teal,
+                            ),
+                          ),
                           const Text(
                             'Development simulation',
-                            style: TextStyle(fontSize: 11, color: muted),
+                            style: TextStyle(fontSize: 12, color: muted),
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      '₱${money(amount)}',
-                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    Icon(
+                      value == option
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_off,
+                      size: 20,
+                      color: value == option ? teal : muted,
                     ),
                   ],
                 ),

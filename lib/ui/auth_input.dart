@@ -14,6 +14,8 @@ class AuthInput extends StatefulWidget {
     this.keyboardType,
     this.inputAction,
     this.icon,
+    this.hintText,
+    this.bottomSpacing,
     this.autofillHints,
     this.helperText,
     this.autovalidateMode = AutovalidateMode.disabled,
@@ -27,6 +29,8 @@ class AuthInput extends StatefulWidget {
   final TextInputType? keyboardType;
   final TextInputAction? inputAction;
   final IconData? icon;
+  final String? hintText;
+  final double? bottomSpacing;
   final Iterable<String>? autofillHints;
   final String? helperText;
   final AutovalidateMode autovalidateMode;
@@ -40,18 +44,29 @@ class _AuthInputState extends State<AuthInput> {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 16),
+    padding: EdgeInsets.only(
+      bottom:
+          widget.bottomSpacing ??
+          (Theme.of(context).inputDecorationTheme.isDense ? 12 : 16),
+    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(widget.label, style: const TextStyle(fontWeight: FontWeight.w500)),
-        const SizedBox(height: 8),
+        SizedBox(
+          height: Theme.of(context).inputDecorationTheme.isDense ? 5 : 8,
+        ),
         Semantics(
           label: widget.label,
           child: TextFormField(
             key: widget.fieldKey,
             controller: widget.controller,
-            scrollPadding: const EdgeInsets.fromLTRB(16, 24, 16, 96),
+            scrollPadding: EdgeInsets.fromLTRB(
+              16,
+              24,
+              16,
+              Theme.of(context).inputDecorationTheme.isDense ? 24 : 96,
+            ),
             validator: widget.validator,
             autovalidateMode: widget.autovalidateMode,
             keyboardType:
@@ -75,11 +90,13 @@ class _AuthInputState extends State<AuthInput> {
             onChanged: widget.onChanged,
             onFieldSubmitted: widget.onSubmitted,
             decoration: InputDecoration(
-              hintText: widget.icon != null
-                  ? null
-                  : widget.password
-                  ? 'Enter your password'
-                  : 'you@example.com',
+              hintText:
+                  widget.hintText ??
+                  (widget.icon != null
+                      ? null
+                      : widget.password
+                      ? 'Enter your password'
+                      : 'you@example.com'),
               prefixIcon: widget.icon == null
                   ? null
                   : Icon(widget.icon, size: 20),
@@ -91,6 +108,9 @@ class _AuthInputState extends State<AuthInput> {
                           ? 'Show ${widget.label.toLowerCase()}'
                           : 'Hide ${widget.label.toLowerCase()}',
                       onPressed: () => setState(() => obscure = !obscure),
+                      color: obscure
+                          ? null
+                          : Theme.of(context).colorScheme.primary,
                       icon: Icon(
                         obscure
                             ? Icons.visibility_outlined

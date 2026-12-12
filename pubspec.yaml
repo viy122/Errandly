@@ -126,7 +126,8 @@ flutter:
 
   uses-material-design: true
   assets:
-    - assets/brand/
+    - assets/parcel.jpg
+    - assets/brand/errandly-mascot.png
     - assets/videos/
     - assets/audio/
     - assets/fonts/OFL.txt

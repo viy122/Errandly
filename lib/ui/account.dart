@@ -9,6 +9,9 @@ import 'wallet_top_up.dart';
 import 'notification_settings.dart';
 import 'onboarding.dart';
 import 'page_widgets.dart';
+import 'design_components.dart';
+import 'design_tokens.dart';
+import 'motion.dart';
 import 'requester_home.dart';
 import 'theme.dart';
 
@@ -71,7 +74,8 @@ class _WalletActionState extends State<WalletAction> {
         ? enteredCoins
         : 0.0;
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(26),
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -80,34 +84,68 @@ class _WalletActionState extends State<WalletAction> {
             'Your effort, cashed out.',
             '${money(WalletRates.cashOutCoins)} CY → ₱${money(WalletRates.cashOutPesos)}. Simulated GCash transfer.',
           ),
-          infoRow(
-            'Withdrawable earnings',
-            '${money(widget.store.wallet.withdrawable)} CY',
+          Panel(
+            color: pale,
+            padding: 12,
+            child: infoRow(
+              'Withdrawable earnings',
+              '${money(widget.store.wallet.withdrawable)} CY',
+              strong: true,
+            ),
           ),
           const SizedBox(height: 14),
           if (!confirm) ...[
+            if (coins > widget.store.wallet.withdrawable ||
+                coins > widget.store.wallet.available ||
+                widget.store.wallet.withdrawable < 100 ||
+                widget.store.wallet.available < 100)
+              Semantics(
+                liveRegion: true,
+                child: const Padding(
+                  padding: EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    'Cash out at least 100 CY, within your withdrawable earnings.',
+                    style: TextStyle(color: AppColors.danger, fontSize: 12),
+                  ),
+                ),
+              ),
             field(
               'Amount to cash out (CY)',
               amount,
+              hint: '100',
+              suffix: 'CY',
               type: TextInputType.number,
               onChanged: (_) => setState(() {}),
             ),
-            field('GCash number', phone, type: TextInputType.phone),
+            field(
+              'GCash number',
+              phone,
+              hint: '09XXXXXXXXX',
+              type: TextInputType.phone,
+            ),
           ],
           infoRow('Processing fee (test mode)', '₱0'),
           infoRow('Minimum cash out', '100 CY (₱100)'),
           infoRow('Cash out', '${money(coins)} CY'),
+          const Divider(height: 16),
           infoRow(
             'You receive in pesos',
             '₱${money(WalletRates.pesosForCashOut(coins))}',
             strong: true,
           ),
           if (confirm)
-            note(
-              'Confirm simulated transfer to ${phone.text}. Your available balance will decrease by ${money(coins)} CY.',
+            Entrance(
+              offset: 6,
+              duration: AppSize.motion,
+              child: note(
+                'Confirm simulated transfer to ${phone.text}. Your available balance will decrease by ${money(coins)} CY.',
+              ),
             ),
-          const SizedBox(height: 24),
-          FilledButton(
+          const SizedBox(height: 16),
+          AsyncActionButton(
+            label: confirm ? 'Confirm cash out' : 'Review cash out',
+            loadingLabel: 'Processing…',
+            enabled: !widget.store.busy,
             onPressed: () async {
               if (!confirm) {
                 if (!coins.isFinite ||
@@ -127,6 +165,7 @@ class _WalletActionState extends State<WalletAction> {
                   );
                   return;
                 }
+                FocusScope.of(context).unfocus();
                 setState(() => confirm = true);
                 return;
               }
@@ -138,7 +177,6 @@ class _WalletActionState extends State<WalletAction> {
                 if (context.mounted) Navigator.pop(context);
               }
             },
-            child: Text(confirm ? 'Confirm cash out' : 'Review cash out'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -160,6 +198,7 @@ class NotificationsPage extends StatefulWidget {
 
 class _NotificationsPageState extends State<NotificationsPage> {
   String tab = 'All';
+  bool settings = false;
   @override
   Widget build(BuildContext context) {
     final s = widget.store;
@@ -168,7 +207,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
           (n) => n.userId == s.currentId && (tab == 'All' || n.type == tab),
         )
         .toList();
-    return Column(
+    final history = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.modal) ...[
@@ -177,12 +216,12 @@ class _NotificationsPageState extends State<NotificationsPage> {
               const Expanded(
                 child: Text(
                   'Notifications',
-                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
                 ),
               ),
               IconButton(
                 tooltip: 'Notification settings',
-                onPressed: () => openNotificationSettings(context, s),
+                onPressed: () => setState(() => settings = true),
                 icon: const Icon(Icons.settings_outlined),
               ),
               IconButton(
@@ -193,10 +232,11 @@ class _NotificationsPageState extends State<NotificationsPage> {
             ],
           ),
           Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              icon: const Icon(Icons.done_all_rounded, size: 18),
               onPressed: () => s.quietly(() => s.markRead()),
-              child: const Text('Mark all read'),
+              label: const Text('Mark all read'),
             ),
           ),
         ] else
@@ -211,17 +251,25 @@ class _NotificationsPageState extends State<NotificationsPage> {
               ),
             ),
           ),
-        Wrap(
-          spacing: 8,
-          children: ['All', 'Errands', 'Wallet', 'Messages']
-              .map(
-                (v) => ChoiceChip(
-                  label: Text(v),
-                  selected: tab == v,
-                  onSelected: (_) => setState(() => tab = v),
+        PageFilterRow(
+          children: [
+            for (final value in ['All', 'Errands', 'Wallet', 'Messages'])
+              ChoiceChip(
+                label: Text(value),
+                showCheckmark: false,
+                side: BorderSide.none,
+                backgroundColor: canvas,
+                selectedColor: teal,
+                labelStyle: TextStyle(
+                  fontFamily: AppText.font,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: value == tab ? Colors.white : ink,
                 ),
-              )
-              .toList(),
+                selected: tab == value,
+                onSelected: (_) => setState(() => tab = value),
+              ),
+          ],
         ),
         if (!widget.modal)
           TextButton.icon(
@@ -229,56 +277,126 @@ class _NotificationsPageState extends State<NotificationsPage> {
             icon: const Icon(Icons.settings_outlined, size: 18),
             label: const Text('Notification settings'),
           ),
-        const SizedBox(height: 22),
-        if (list.isEmpty)
-          const Empty(
-            'You’re all caught up',
-            'Updates will appear here as your errands move along.',
-          ),
-        for (final n in list)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Panel(
-              color: n.read ? Colors.white : pale,
-              padding: 4,
-              child: ListTile(
-                leading: Icon(
-                  n.type == 'Wallet'
-                      ? Icons.account_balance_wallet_outlined
-                      : n.type == 'Messages'
-                      ? Icons.chat_bubble_outline
-                      : Icons.bolt_outlined,
-                  color: teal,
+        const SizedBox(height: 8),
+        Entrance(
+          key: ValueKey(tab),
+          offset: 5,
+          duration: AppSize.motion,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (list.isEmpty)
+                Padding(
+                  padding: EdgeInsets.only(
+                    top: widget.modal
+                        ? MediaQuery.sizeOf(context).height * .05
+                        : 0,
+                  ),
+                  child: const Empty(
+                    'You’re all caught up',
+                    'Updates will appear here as your errands move along.',
+                  ),
                 ),
-                title: Text(n.text, style: const TextStyle(fontSize: 13)),
-                subtitle: Text(
-                  timeLabel(n.date),
-                  style: const TextStyle(fontSize: 10, color: muted),
-                ),
-                trailing: n.read
-                    ? null
-                    : const Icon(Icons.circle, size: 7, color: teal),
-                onTap: () {
-                  s.quietly(() => s.markRead(n));
-                  if (n.type == 'Messages') {
-                    sheet(
-                      context,
-                      SingleChildScrollView(
-                        padding: const EdgeInsets.all(18),
-                        child: MessagesPage(store: s, modal: true),
+              for (final n in list)
+                Padding(
+                  key: ValueKey(n.id ?? n),
+                  padding: const EdgeInsets.only(bottom: 3),
+                  child: Material(
+                    animationDuration: AppMotion.duration(context),
+                    color: n.read ? Colors.white : pale,
+                    borderRadius: BorderRadius.circular(12),
+                    clipBehavior: Clip.antiAlias,
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 2,
                       ),
-                    );
-                    return;
-                  }
-                  final found = s.errands.where((e) => e.id == n.errandId);
-                  if (found.isNotEmpty) {
-                    openDetails(context, s, found.first);
-                  }
-                },
-              ),
-            ),
+                      minLeadingWidth: 22,
+                      horizontalTitleGap: 10,
+                      leading: Icon(
+                        n.type == 'Wallet'
+                            ? Icons.account_balance_wallet_outlined
+                            : n.type == 'Messages'
+                            ? Icons.chat_bubble_outline
+                            : Icons.bolt_outlined,
+                        color: teal,
+                      ),
+                      title: Text(
+                        n.text,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: n.read
+                              ? FontWeight.w400
+                              : FontWeight.w500,
+                        ),
+                      ),
+                      subtitle: Text(
+                        timeLabel(n.date),
+                        style: const TextStyle(fontSize: 11, color: muted),
+                      ),
+                      trailing: n.read
+                          ? null
+                          : const Icon(
+                              Icons.circle,
+                              size: 9,
+                              color: teal,
+                              semanticLabel: "Unread",
+                            ),
+                      onTap: () {
+                        s.quietly(() => s.markRead(n));
+                        if (n.type == 'Messages') {
+                          sheet(
+                            context,
+                            SingleChildScrollView(
+                              padding: const EdgeInsets.all(18),
+                              child: MessagesPage(store: s, modal: true),
+                            ),
+                          );
+                          return;
+                        }
+                        final found = s.errands.where(
+                          (e) => e.id == n.errandId,
+                        );
+                        if (found.isNotEmpty) {
+                          openDetails(context, s, found.first);
+                        }
+                      },
+                    ),
+                  ),
+                ),
+            ],
           ),
+        ),
       ],
+    );
+    if (!widget.modal) return history;
+    return PopScope(
+      canPop: !settings,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && settings) setState(() => settings = false);
+      },
+      child: AnimatedSwitcher(
+        duration: AppMotion.duration(context),
+        switchInCurve: AppMotion.curve,
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.topCenter,
+          fit: StackFit.expand,
+          children: [
+            for (final old in previous) IgnorePointer(child: old),
+            ?current,
+          ],
+        ),
+        child: settings
+            ? NotificationSettings(
+                store: s,
+                onClose: () => setState(() => settings = false),
+              )
+            : SingleChildScrollView(
+                key: const PageStorageKey('notification-history'),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: history,
+              ),
+      ),
     );
   }
 }
@@ -287,11 +405,11 @@ class NotificationsSheet extends StatelessWidget {
   const NotificationsSheet({super.key, required this.store});
   final ErrandStore store;
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: store,
-    builder: (context, _) => SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
-      child: NotificationsPage(store: store, modal: true),
+  Widget build(BuildContext context) => SizedBox(
+    height: (MediaQuery.sizeOf(context).height * .74).clamp(300.0, 690.0),
+    child: ListenableBuilder(
+      listenable: store,
+      builder: (context, _) => NotificationsPage(store: store, modal: true),
     ),
   );
 }
@@ -341,7 +459,8 @@ class _ProfilePageState extends State<ProfilePage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const PageTitle('My profile', ''),
-        HomeSurface(
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -349,12 +468,12 @@ class _ProfilePageState extends State<ProfilePage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
-                    width: 64,
-                    height: 64,
+                    width: 66,
+                    height: 66,
                     padding: const EdgeInsets.all(5),
                     decoration: BoxDecoration(
                       color: homeSage,
-                      borderRadius: BorderRadius.circular(18),
+                      shape: BoxShape.circle,
                     ),
                     child: CircleAvatar(
                       backgroundColor: Colors.white,
@@ -426,23 +545,42 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
               ],
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 14,
-                runSpacing: 6,
-                children: [
-                  Text(
-                    rating == null
-                        ? 'No ${modeLabel.toLowerCase()} ratings yet'
-                        : '${rating.toStringAsFixed(1)} \u2605 \u00b7 ${reviews.length} ${modeLabel.toLowerCase()} reviews',
-                    style: const TextStyle(fontSize: 12, color: homeGreen),
-                  ),
-                  Text(
-                    '${s.completedInMode} completed ${runner ? 'jobs' : 'requests'}',
-                    style: const TextStyle(fontSize: 12, color: homeMuted),
-                  ),
-                ],
+              Container(
+                decoration: BoxDecoration(
+                  color: homeSage,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        rating == null
+                            ? 'No ${modeLabel.toLowerCase()} ratings yet'
+                            : '${rating.toStringAsFixed(1)} \u2605 \u00b7 ${reviews.length} ${modeLabel.toLowerCase()} reviews',
+                        style: const TextStyle(fontSize: 12, color: homeGreen),
+                      ),
+                    ),
+                    const SizedBox(
+                      width: 20,
+                      height: 36,
+                      child: VerticalDivider(color: Color(0xFFB7CCBF)),
+                    ),
+                    Expanded(
+                      child: Text(
+                        '${s.completedInMode} completed ${runner ? 'jobs' : 'requests'}',
+                        textAlign: TextAlign.end,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: homeInk,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               Align(
                 alignment: Alignment.centerRight,
                 child: OutlinedButton.icon(
@@ -476,97 +614,138 @@ class _ProfilePageState extends State<ProfilePage> {
                 if (widget.onSafety != null)
                   ('Safety center', Icons.shield_outlined, widget.onSafety!),
               ])
-                ListTile(
-                  key: ValueKey('profile-${entry.$1}'),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 3,
-                  ),
-                  leading: Container(
-                    padding: const EdgeInsets.all(9),
-                    decoration: BoxDecoration(
-                      color: homeSage,
-                      borderRadius: BorderRadius.circular(11),
+                Column(
+                  children: [
+                    ListTile(
+                      key: ValueKey('profile-${entry.$1}'),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 0,
+                      ),
+                      leading: Container(
+                        padding: const EdgeInsets.all(9),
+                        decoration: BoxDecoration(
+                          color: homeSage,
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        child: Icon(entry.$2, color: homeGreen, size: 19),
+                      ),
+                      title: Text(
+                        entry.$1,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      trailing: const Icon(
+                        Icons.chevron_right,
+                        size: 18,
+                        color: homeGreen,
+                      ),
+                      onTap: entry.$3,
                     ),
-                    child: Icon(entry.$2, color: homeGreen, size: 19),
-                  ),
-                  title: Text(
-                    entry.$1,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  trailing: const Icon(
-                    Icons.chevron_right,
-                    size: 18,
-                    color: homeGreen,
-                  ),
-                  onTap: entry.$3,
+                    const Divider(height: 1, indent: 62, endIndent: 14),
+                  ],
                 ),
             ],
           ),
         ),
         const SizedBox(height: 20),
-        PageFilterRow(
-          children: [
-            for (final value
-                in runner
-                    ? ['Completed', 'Reviews', 'Posts']
-                    : ['Posts', 'Completed', 'Reviews'])
-              ChoiceChip(
-                label: Text(value),
-                selected: tab == value,
-                showCheckmark: false,
-                onSelected: (_) => setState(() => tab = value),
-              ),
-          ],
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: homeSage,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: PageFilterRow(
+              distribute: true,
+              children: [
+                for (final value
+                    in runner
+                        ? ['Completed', 'Reviews', 'Posts']
+                        : ['Posts', 'Completed', 'Reviews'])
+                  ChoiceChip(
+                    labelPadding: const EdgeInsets.symmetric(horizontal: 3),
+                    selectedColor: Colors.white,
+                    backgroundColor: homeSage,
+                    side: BorderSide.none,
+                    labelStyle: TextStyle(
+                      color: tab == value ? homeInk : homeMuted,
+                      fontSize: 13,
+                      fontWeight: tab == value
+                          ? FontWeight.w600
+                          : FontWeight.w400,
+                    ),
+                    label: Text(value),
+                    selected: tab == value,
+                    showCheckmark: false,
+                    onSelected: (_) => setState(() => tab = value),
+                  ),
+              ],
+            ),
+          ),
         ),
-        const SizedBox(height: 14),
-        if (count == 0)
-          PageEmptyState(
-            tab == 'Reviews' ? 'No reviews yet' : 'No ${tab.toLowerCase()} yet',
-            tab == 'Reviews'
-                ? 'Reviews from completed errands will appear here.'
-                : 'Your errands will appear here.',
-            icon: tab == 'Reviews'
-                ? Icons.reviews_outlined
-                : Icons.assignment_outlined,
-          ),
-        if (tab == 'Reviews') ...[
-          for (final review in reviews.take(4))
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: ProfileReviewCard(store: s, review: review),
-            ),
-        ] else ...[
-          for (final errand in errands.take(4))
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: ProfileErrandCard(store: s, errand: errand),
-            ),
-        ],
-        if (count > 4)
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              key: const ValueKey('profile-view-all'),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => ProfileActivityPage(store: s, tab: tab),
+        const SizedBox(height: 12),
+        Entrance(
+          key: ValueKey(tab),
+          duration: AppSize.motion,
+          offset: 6,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (count == 0)
+                PageEmptyState(
+                  tab == 'Reviews'
+                      ? 'No reviews yet'
+                      : 'No ${tab.toLowerCase()} yet',
+                  tab == 'Reviews'
+                      ? 'Reviews from completed errands will appear here.'
+                      : 'Your errands will appear here.',
+                  icon: tab == 'Reviews'
+                      ? Icons.reviews_outlined
+                      : Icons.assignment_outlined,
                 ),
-              ),
-              child: Text('View all ($count)'),
-            ),
+              if (tab == 'Reviews') ...[
+                for (final review in reviews.take(4))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: ProfileReviewCard(store: s, review: review),
+                  ),
+              ] else ...[
+                for (final errand in errands.take(4))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: ProfileErrandCard(store: s, errand: errand),
+                  ),
+              ],
+              if (count > 4)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    key: const ValueKey('profile-view-all'),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ProfileActivityPage(store: s, tab: tab),
+                      ),
+                    ),
+                    child: Text('View all ($count)'),
+                  ),
+                ),
+            ],
           ),
+        ),
         const SizedBox(height: 14),
         HomeSurface(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Privacy',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+              const Row(
+                children: [
+                  Icon(Icons.lock_outline_rounded, color: teal, size: 19),
+                  SizedBox(width: 8),
+                  Expanded(child: Text('Privacy', style: AppText.section)),
+                ],
               ),
               const SizedBox(height: 8),
               const Text(
@@ -602,11 +781,13 @@ class _ProfilePageState extends State<ProfilePage> {
 
         const SizedBox(height: 12),
         TextButton.icon(
+          style: TextButton.styleFrom(backgroundColor: pale),
           onPressed: () => openGuide(context),
           icon: const Icon(Icons.auto_stories_outlined, size: 18),
           label: const Text('How Errandly works'),
         ),
         TextButton.icon(
+          style: TextButton.styleFrom(foregroundColor: AppColors.danger),
           onPressed: () => attempt(context, s.logout),
           icon: const Icon(Icons.logout, size: 18),
           label: const Text('Log out'),
@@ -647,7 +828,7 @@ class ProfileErrandCard extends StatelessWidget {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(categoryIcon(errand.category), color: homeGreen, size: 22),
+        CategoryMark(categoryIcon(errand.category)),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -661,10 +842,7 @@ class ProfileErrandCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 5),
-              Text(
-                errand.label,
-                style: const TextStyle(fontSize: 11, color: homeMuted),
-              ),
+              StageBadge(errand.label),
             ],
           ),
         ),

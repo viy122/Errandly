@@ -12,8 +12,14 @@ import '../models/geo.dart';
 import '../data/map_services.dart';
 import 'personal_preferences.dart';
 
-/// Local fixtures for tests; the running app uses the authenticated MySQL API.
+/// Local simulation for tests and presentations. Normal sessions use MySQL.
 class ErrandStore extends ChangeNotifier {
+  ErrandStore.presentation({required this.preferences})
+    : api = null,
+      mapServices = null {
+    preferences.addListener(notifyListeners);
+  }
+
   ErrandStore({PersonalPreferences? preferences, this.mapServices})
     : api = null,
       preferences = preferences ?? PersonalPreferences() {

@@ -8,6 +8,8 @@ import 'components.dart';
 import 'page_widgets.dart';
 import 'requester_home.dart';
 import 'transaction_receipt.dart';
+import 'wallet_surface.dart';
+import 'design_tokens.dart';
 
 List<WalletEntry> walletEntries(ErrandStore store, {bool all = false}) => store
     .transactions
@@ -46,78 +48,17 @@ class WalletPage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const PageTitle('Wallet', ''),
-        HomeSurface(
-          padding: 0,
-          child: Stack(
-            children: [
-              Positioned(
-                right: -35,
-                top: -65,
-                child: IgnorePointer(
-                  child: Container(
-                    width: 180,
-                    height: 180,
-                    decoration: const BoxDecoration(
-                      color: homeSage,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Row(
-                      children: [
-                        Icon(
-                          Icons.account_balance_wallet_outlined,
-                          color: homeGreen,
-                          size: 20,
-                        ),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Wallet balance',
-                            style: TextStyle(color: homeInk, fontSize: 13),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      '${money(s.wallet.available)} CY',
-                      style: const TextStyle(
-                        fontSize: 32,
-                        height: 1.25,
-                        fontWeight: FontWeight.w600,
-                        color: homeInk,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Errandly Coins',
-                      style: TextStyle(color: homeMuted, fontSize: 12),
-                    ),
-                    if (s.runnerMode) ...[
-                      const SizedBox(height: 16),
-                      WalletActions(store: s),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (!s.runnerMode) ...[
-          const SizedBox(height: 14),
-          WalletActions(store: s),
-        ],
-        const SizedBox(height: 18),
+        BalanceBanner(value: '${money(s.wallet.available)} CY', expanded: true),
+        const SizedBox(height: 12),
+        WalletActions(store: s),
+        const SizedBox(height: 16),
         HomeSurface(
           child: Column(
             children: [
+              _GroupHeading(
+                s.runnerMode ? 'Job earnings' : 'Secured funds',
+                Icons.lock_outline,
+              ),
               if (s.runnerMode) ...[
                 walletInfoRow('Pending earnings', '${money(s.pending)} CY'),
                 walletInfoRow(
@@ -138,6 +79,8 @@ class WalletPage extends StatelessWidget {
                   'Separate purchase funds secured',
                   '\u20b1${money(s.purchaseBudget)}',
                 ),
+                const Divider(height: 18),
+                const _GroupHeading('Refunds', Icons.replay_rounded),
                 walletInfoRow(
                   'Coin refunds received',
                   '${money(s.wallet.refunds)} CY',
@@ -147,7 +90,8 @@ class WalletPage extends StatelessWidget {
                   '\u20b1${money(s.pesoRefunds)}',
                 ),
               ],
-              const Divider(height: 20),
+              const Divider(height: 18),
+              const _GroupHeading("Earnings & credits", Icons.savings_outlined),
               walletInfoRow(
                 'Withdrawable earnings',
                 '${money(s.wallet.withdrawable)} CY',
@@ -174,6 +118,14 @@ class WalletPage extends StatelessWidget {
           padding: 0,
           child: ExpansionTile(
             key: const PageStorageKey('wallet-rules'),
+            tilePadding: const EdgeInsets.symmetric(horizontal: 14),
+            expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+            expansionAnimationStyle: MediaQuery.disableAnimationsOf(context)
+                ? AnimationStyle.noAnimation
+                : const AnimationStyle(
+                    duration: Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                  ),
             leading: const Icon(Icons.info_outline, color: homeGreen),
             title: const Text(
               'Fees and wallet rules',
@@ -194,12 +146,12 @@ class WalletPage extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 10),
         LayoutBuilder(
           builder: (context, box) {
             const heading = Text(
               'Recent transactions',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
             );
             final action = TextButton(
               onPressed: () => Navigator.of(context).push(
@@ -235,7 +187,6 @@ class WalletPage extends StatelessWidget {
           ),
         for (final entry in entries.take(5)) ...[
           WalletEntryCard(store: s, entry: entry),
-          const SizedBox(height: 10),
         ],
         const SizedBox(height: 16),
       ],
@@ -256,60 +207,126 @@ class WalletEntryCard extends StatelessWidget {
             : t.amount < 0
             ? '\u2212'
             : ''}${t.currency == 'PHP' ? '\u20b1${money(t.amount.abs())} PHP' : '${money(t.amount.abs())} ${t.currency == 'PRM' ? 'promo credits' : 'CY'}'}';
-    final amountWidget = Text(
-      amount,
-      textAlign: TextAlign.right,
-      style: const TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
-        color: homeInk,
-      ),
+    final incoming = t.amount > 0;
+    final icon = switch (t.type) {
+      'Top Up' => Icons.add_rounded,
+      'Cash Out' => Icons.north_east_rounded,
+      'Refund' => Icons.replay_rounded,
+      'Runner Earnings' => Icons.directions_run_rounded,
+      'Purchase Budget' ||
+      'Purchase Funding' ||
+      'Purchase Reimbursement' => Icons.shopping_bag_outlined,
+      'Service Fee' => Icons.receipt_long_outlined,
+      _ => incoming ? Icons.south_west_rounded : Icons.north_east_rounded,
+    };
+    final statusColor = switch (t.status.toLowerCase()) {
+      'pending' || 'processing' => AppColors.ochre,
+      'failed' || 'cancelled' => AppColors.danger,
+      _ => homeGreen,
+    };
+    final description = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          t.type,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+        ),
+        Text(
+          '${MaterialLocalizations.of(context).formatShortDate(t.date.toLocal())} · ${timeLabel(t.date)}',
+          style: AppText.caption,
+        ),
+      ],
     );
-    return HomeSurface(
+    final values = Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Text(
+          amount,
+          textAlign: TextAlign.end,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: incoming ? homeGreen : homeInk,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        Text(
+          t.status,
+          textAlign: TextAlign.end,
+          style: AppText.caption.copyWith(color: statusColor),
+        ),
+      ],
+    );
+    return Material(
       key: ValueKey('receipt-${t.id}'),
-      onTap: () => sheet(context, TransactionReceipt(store: store, entry: t)),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  t.type,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: homeInk,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  '${t.date.month}/${t.date.day} \u00b7 ${timeLabel(t.date)}',
-                  style: const TextStyle(fontSize: 11, color: homeMuted),
-                ),
-              ],
-            ),
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => sheet(context, TransactionReceipt(store: store, entry: t)),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: homeBorder)),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                amountWidget,
-                const SizedBox(height: 5),
-                Text(
-                  t.status,
-                  textAlign: TextAlign.right,
-                  style: const TextStyle(fontSize: 11, color: homeGreen),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 18,
+                backgroundColor: incoming ? homeSage : AppColors.honey,
+                child: Icon(
+                  icon,
+                  size: 18,
+                  color: incoming ? homeGreen : AppColors.ochre,
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    if (box.maxWidth <
+                            MediaQuery.textScalerOf(context).scale(210) ||
+                        amount.length > 18) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          description,
+                          const SizedBox(height: 4),
+                          values,
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        Expanded(child: description),
+                        const SizedBox(width: 8),
+                        Expanded(child: values),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
+}
+
+class _GroupHeading extends StatelessWidget {
+  const _GroupHeading(this.label, this.icon);
+  final String label;
+  final IconData icon;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 4),
+    child: Row(
+      children: [
+        Icon(icon, size: 18, color: homeGreen),
+        const SizedBox(width: 8),
+        Expanded(child: Text(label, style: AppText.section)),
+      ],
+    ),
+  );
 }
 
 class WalletHistoryPage extends StatefulWidget {
@@ -324,6 +341,7 @@ class _WalletHistoryPageState extends State<WalletHistoryPage> {
   @override
   Widget build(BuildContext context) => ActivityListPage<WalletEntry>(
     title: 'All wallet activity',
+    rowGap: 0,
     listenable: widget.store,
     items: () => walletEntries(widget.store, all: all),
     filters: PageFilterRow(
@@ -348,25 +366,28 @@ class _WalletHistoryPageState extends State<WalletHistoryPage> {
 }
 
 Widget walletInfoRow(String label, String value) => Padding(
-  padding: const EdgeInsets.symmetric(vertical: 7),
+  padding: const EdgeInsets.symmetric(vertical: 5),
   child: Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Expanded(
+        flex: 3,
         child: Text(
           label,
-          style: const TextStyle(fontSize: 12, color: homeMuted),
+          style: const TextStyle(fontSize: 13, color: homeMuted),
         ),
       ),
       const SizedBox(width: 12),
       Expanded(
+        flex: 2,
         child: Text(
           value,
           key: ValueKey('wallet-value-$label'),
           textAlign: TextAlign.right,
           style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
+            fontFeatures: [FontFeature.tabularFigures()],
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
             color: homeInk,
           ),
         ),
@@ -382,19 +403,24 @@ class WalletActions extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final primary = FilledButton.icon(
+        style: FilledButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+        ),
         onPressed: () =>
             openWalletAction(context, store, cashout: store.runnerMode),
         icon: Icon(store.runnerMode ? Icons.north_east : Icons.add, size: 18),
         label: Text(store.runnerMode ? 'Cash out' : 'Top up'),
       );
       final secondary = OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+        ),
         onPressed: () =>
             openWalletAction(context, store, cashout: !store.runnerMode),
         icon: Icon(store.runnerMode ? Icons.add : Icons.north_east, size: 18),
         label: Text(store.runnerMode ? 'Top up' : 'Cash out'),
       );
-      if (box.maxWidth < 340 &&
-          MediaQuery.textScalerOf(context).scale(14) > 20) {
+      if (box.maxWidth < MediaQuery.textScalerOf(context).scale(276)) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [primary, const SizedBox(height: 8), secondary],

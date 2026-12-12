@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'components.dart';
+import 'design_tokens.dart';
 
 class SectionHeading extends StatelessWidget {
   const SectionHeading(
@@ -14,7 +15,7 @@ class SectionHeading extends StatelessWidget {
   final String? subtitle;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 4, bottom: 14),
+    padding: const EdgeInsets.only(top: 6, bottom: 14),
     child: Row(
       children: [
         Container(
@@ -33,8 +34,8 @@ class SectionHeading extends StatelessWidget {
               Text(
                 title,
                 style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               if (subtitle != null)
@@ -128,73 +129,89 @@ class FormStepProgress extends StatelessWidget {
   final int step;
   @override
   Widget build(BuildContext context) {
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 220);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final duration = AppMotion.duration(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            for (var i = 0; i < 3; i++) ...[
-              if (i > 0) const SizedBox(width: 6),
-              Expanded(
-                child: AnimatedContainer(
-                  duration: duration,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: i == step ? pale : Colors.white,
-                    border: Border.all(
-                      color: i == step ? teal.withValues(alpha: .2) : line,
-                    ),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Column(
+        for (var i = 0; i < 3; i++)
+          Expanded(
+            child: Semantics(
+              selected: i == step,
+              label: 'Step ${i + 1} of 3',
+              child: Column(
+                children: [
+                  Row(
                     children: [
-                      CircleAvatar(
-                        radius: 12,
-                        backgroundColor: i <= step ? forest : canvas,
+                      Expanded(
+                        child: i == 0
+                            ? const SizedBox()
+                            : AnimatedContainer(
+                                duration: duration,
+                                curve: AppMotion.curve,
+                                color: i <= step ? teal : line,
+                                height: 2,
+                              ),
+                      ),
+                      AnimatedContainer(
+                        duration: duration,
+                        curve: AppMotion.curve,
+                        width: 28,
+                        height: 28,
+                        margin: const EdgeInsets.symmetric(horizontal: 5),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: i == step
+                              ? forest
+                              : i < step
+                              ? pale
+                              : Colors.white,
+                          border: Border.all(color: i <= step ? teal : line),
+                        ),
+                        alignment: Alignment.center,
                         child: i < step
-                            ? const Icon(Icons.check, color: lime, size: 14)
-                            : Text(
-                                '${i + 1}',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: i == step ? Colors.white : muted,
+                            ? const Icon(
+                                Icons.check_rounded,
+                                color: teal,
+                                size: 17,
+                              )
+                            : FittedBox(
+                                child: Text(
+                                  '${i + 1}',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 13,
+                                    color: i == step ? Colors.white : muted,
+                                  ),
                                 ),
                               ),
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        ['The errand', 'Your budget', 'Secure payment'][i],
-                        maxLines: 2,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 10,
-                          height: 1.25,
-                          fontWeight: i == step
-                              ? FontWeight.w800
-                              : FontWeight.w600,
-                          color: i == step ? forest : muted,
-                        ),
+                      Expanded(
+                        child: i == 2
+                            ? const SizedBox()
+                            : AnimatedContainer(
+                                duration: duration,
+                                curve: AppMotion.curve,
+                                color: i < step ? teal : line,
+                                height: 2,
+                              ),
                       ),
                     ],
                   ),
-                ),
+                  const SizedBox(height: 5),
+                  Text(
+                    ['The errand', 'Your budget', 'Secure payment'][i],
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.3,
+                      color: i == step ? ink : muted,
+                      fontWeight: i == step ? FontWeight.w600 : FontWeight.w400,
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ],
-        ),
-        const SizedBox(height: 10),
-        TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: (step + 1) / 3),
-          duration: duration,
-          builder: (_, value, _) =>
-              LinearProgressIndicator(value: value, minHeight: 3),
-        ),
+            ),
+          ),
       ],
     );
   }

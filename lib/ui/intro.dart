@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import 'components.dart';
+import 'mascot_splash.dart' show mascotAsset;
 
 /// Plays the logo intro once per app launch, before first-run onboarding.
 class IntroGate extends StatefulWidget {
@@ -175,7 +176,7 @@ class _IntroVideoState extends State<IntroVideo>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Image.asset(
-                            'assets/brand/errandly-logo.png',
+                            mascotAsset,
                             width:
                                 MediaQuery.sizeOf(context).shortestSide * .48,
                             semanticLabel: 'Errandly',

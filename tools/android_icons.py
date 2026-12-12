@@ -1,7 +1,7 @@
 from pathlib import Path
 from PIL import Image
 root = Path(__file__).resolve().parents[1]
-source = Image.open(root / 'assets/brand/errandly-symbol.png').convert('RGBA')
+source = Image.open(root / 'assets/brand/errandly-mascot.png').convert('RGBA')
 source = source.crop(source.getbbox())
 res = root / 'android/app/src/main/res'
 for density, size in [('mdpi',48),('hdpi',72),('xhdpi',96),('xxhdpi',144),('xxxhdpi',192)]:

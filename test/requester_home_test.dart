@@ -218,7 +218,8 @@ void main() {
         'Poppins',
       );
       await tapVisible(tester, find.byKey(const ValueKey('nav-0')));
-      await tapVisible(tester, find.byKey(const ValueKey('home-post')));
+      expect(find.byKey(const ValueKey('home-post')), findsNothing);
+      await tapVisible(tester, find.byKey(const ValueKey('nav-2')));
       expect(find.byType(PostForm), findsOneWidget);
       await tapVisible(tester, find.byKey(const ValueKey('nav-0')));
       await tapVisible(tester, find.text('View all'));

@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../state/errand_store.dart';
 import 'auth_input.dart';
+import 'presentation.dart';
 import 'components.dart';
-import 'mascot_splash.dart';
+import 'mascot_splash.dart' show mascotAsset;
 import 'motion.dart';
 import 'onboarding.dart';
 import 'registration_page.dart';
@@ -159,26 +160,32 @@ class PublicLogin extends StatelessWidget {
   Widget build(BuildContext context) => Theme(
     data: loginTheme(),
     child: Scaffold(
-      backgroundColor: splashBackground,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final phone = box.maxWidth < 600;
-            return SingleChildScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: box.maxHeight),
-                child: Align(
-                  alignment: phone ? Alignment.topCenter : Alignment.center,
-                  child: ConstrainedBox(
-                    key: const ValueKey('public-login-width'),
-                    constraints: const BoxConstraints(maxWidth: 420),
-                    child: AuthForm(store: store, embedded: true),
+      body: DecoratedBox(
+        decoration: authBackground,
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, box) {
+              return SingleChildScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: box.maxHeight),
+                  child: Align(
+                    alignment: const Alignment(0, -.15),
+                    child: ConstrainedBox(
+                      key: const ValueKey('public-login-width'),
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: Entrance(
+                        duration: const Duration(milliseconds: 320),
+                        offset: 10,
+                        child: AuthForm(store: store, embedded: true),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     ),
@@ -236,8 +243,10 @@ class _AuthFormState extends State<AuthForm> {
   @override
   Widget build(BuildContext context) {
     if (widget.signup) return RegistrationPage(store: widget.store);
+    final compact = MediaQuery.sizeOf(context).height < 710;
+    final logoSize = compact ? 104.0 : 136.0;
     return Theme(
-      data: loginTheme(),
+      data: authFormTheme(),
       child: LayoutBuilder(
         builder: (context, box) => SingleChildScrollView(
           primary: !widget.embedded,
@@ -246,102 +255,150 @@ class _AuthFormState extends State<AuthForm> {
               : null,
           padding: EdgeInsets.symmetric(
             horizontal: ((box.maxWidth - 288) / 2).clamp(16.0, 24.0),
-            vertical: 24,
+            vertical: compact ? 10 : 20,
           ),
-          child: Form(
-            key: form,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
+          child: FocusTraversalGroup(
+            policy: WidgetOrderTraversalPolicy(),
+            child: Stack(
               children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Image.asset(
-                    mascotAsset,
-                    width: 88,
-                    height: 88,
-                    semanticLabel: 'Errandly',
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    const Expanded(
-                      child: Text('Welcome back', style: AppText.heading),
-                    ),
-                    if (!widget.embedded)
-                      IconButton(
-                        tooltip: 'Close login',
-                        onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.close),
+                Form(
+                  key: form,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Stack(
+                        alignment: Alignment.topCenter,
+                        children: [
+                          Image.asset(
+                            mascotAsset,
+                            width: logoSize,
+                            height: logoSize,
+                            semanticLabel: 'Errandly',
+                          ),
+                          if (!widget.embedded)
+                            Positioned(
+                              left: 0,
+                              child: IconButton(
+                                tooltip: 'Close login',
+                                onPressed: () => Navigator.pop(context),
+                                icon: const Icon(Icons.close),
+                              ),
+                            ),
+                        ],
                       ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Log in to your Errandly account.',
-                  style: TextStyle(color: muted, fontSize: 12),
-                ),
-                const SizedBox(height: 24),
-                AuthInput(
-                  label: 'Email',
-                  controller: email,
-                  fieldKey: const ValueKey('login-email'),
-                  validator: (v) =>
-                      v != null &&
-                          RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(v)
-                      ? null
-                      : 'Enter a valid email',
-                ),
-                AuthInput(
-                  label: 'Password',
-                  controller: password,
-                  fieldKey: const ValueKey('login-password'),
-                  password: true,
-                  onSubmitted: (_) => submit(),
-                  validator: (v) => v != null && v.length >= 6
-                      ? null
-                      : 'Use at least 6 characters',
-                ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () =>
-                        sheet(context, ForgotPassword(store: widget.store)),
-                    child: const Text('Forgot password?'),
+                      SizedBox(height: compact ? 4 : 12),
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          'Welcome back',
+                          textAlign: TextAlign.center,
+                          style: AppText.heading.copyWith(
+                            fontSize: compact ? 26 : 29,
+                            letterSpacing: -.7,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Log in to your Errandly account.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: muted, fontSize: 14),
+                      ),
+                      SizedBox(height: compact ? 18 : 28),
+                      AuthInput(
+                        label: 'Email',
+                        icon: Icons.mail_outline_rounded,
+                        hintText: 'you@example.com',
+                        bottomSpacing: compact ? 12 : 18,
+                        controller: email,
+                        fieldKey: const ValueKey('login-email'),
+                        validator: (v) =>
+                            v != null &&
+                                RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+                                    .hasMatch(v)
+                            ? null
+                            : 'Enter a valid email',
+                      ),
+                      AuthInput(
+                        label: 'Password',
+                        icon: Icons.lock_outline_rounded,
+                        hintText: 'Enter your password',
+                        bottomSpacing: 0,
+                        controller: password,
+                        fieldKey: const ValueKey('login-password'),
+                        password: true,
+                        onSubmitted: (_) => submit(),
+                        validator: (v) => v != null && v.length >= 6
+                            ? null
+                            : 'Use at least 6 characters',
+                      ),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                          ),
+                          onPressed: () => sheet(
+                            context,
+                            ForgotPassword(store: widget.store),
+                          ),
+                          child: const Text('Forgot password?'),
+                        ),
+                      ),
+                      SizedBox(height: compact ? 4 : 10),
+                      AsyncActionButton(
+                        enabled: !widget.store.busy && !demoWorking,
+                        onPressed: submit,
+                        label: 'Log in',
+                        loadingLabel: 'Signing in…',
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          textStyle: AppText.section.copyWith(
+                            fontFamily: AppText.font,
+                            fontSize: 14,
+                          ),
+                        ),
+                        onPressed: () => openRegistration(
+                          context,
+                          widget.store,
+                          closeLogin: !widget.embedded,
+                        ),
+                        child: const Text(
+                          'Create an account',
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                      if (widget.store.demoEnabled) ...[
+                        SizedBox(height: compact ? 6 : 16),
+                        TextButton(
+                          style: TextButton.styleFrom(backgroundColor: pale),
+                          onPressed: widget.store.busy || demoWorking
+                              ? null
+                              : continueDemo,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  demoWorking
+                                      ? 'Entering demo...'
+                                      : 'Continue as Demo User',
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              const Icon(Icons.arrow_forward_rounded, size: 18),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-                const SizedBox(height: 16),
-                AsyncActionButton(
-                  enabled: !widget.store.busy && !demoWorking,
-                  onPressed: submit,
-                  label: 'Log in',
-                  loadingLabel: 'Signing in…',
-                ),
-                const SizedBox(height: 12),
-                TextButton(
-                  onPressed: () => openRegistration(
-                    context,
-                    widget.store,
-                    closeLogin: !widget.embedded,
-                  ),
-                  child: const Text('Create an account'),
-                ),
-                if (widget.store.demoEnabled) ...[
-                  const SizedBox(height: 8),
-                  const Divider(height: 1),
-                  const SizedBox(height: 8),
-                  TextButton(
-                    onPressed: widget.store.busy || demoWorking
-                        ? null
-                        : continueDemo,
-                    child: Text(
-                      demoWorking
-                          ? 'Entering demo...'
-                          : 'Continue as Demo User',
-                    ),
-                  ),
-                ],
+                const Positioned(right: 0, top: 0, child: PresentationButton()),
               ],
             ),
           ),

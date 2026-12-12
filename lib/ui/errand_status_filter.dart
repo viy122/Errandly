@@ -71,35 +71,34 @@ class ErrandStatusFilter extends StatelessWidget {
         foregroundColor: homeInk,
         side: const BorderSide(color: homeBorder),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        minimumSize: const Size(double.infinity, 64),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        minimumSize: const Size(0, 48),
       ),
       child: Row(
         children: [
+          const Icon(Icons.tune_rounded, size: 19),
+          const SizedBox(width: 8),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
               children: [
                 const Text(
                   'Status',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: homeMuted,
-                  ),
+                  style: TextStyle(color: homeMuted, fontSize: 13),
                 ),
-                const SizedBox(height: 4),
                 Text(
                   '$selected (${_count(store, selected, store.runnerMode)})',
                   style: const TextStyle(
                     fontSize: 14,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 6),
           const Icon(Icons.expand_more, size: 20),
         ],
       ),

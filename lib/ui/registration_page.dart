@@ -10,9 +10,10 @@ import '../state/errand_store.dart';
 import 'auth_input.dart';
 import 'components.dart';
 import 'motion.dart';
-import 'requester_home.dart';
+
 import 'design_tokens.dart';
-import 'onboarding_scaffold.dart';
+import 'mascot_splash.dart' show mascotAsset;
+import 'theme.dart';
 
 Future<void> openRegistration(
   BuildContext context,
@@ -240,7 +241,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
           const SizedBox(height: 8),
           const Text(
             'Local preview only. This image has not been uploaded.',
-            style: TextStyle(fontSize: 12, color: homeMuted),
+            style: TextStyle(fontSize: 12, color: muted),
           ),
         ],
       ),
@@ -286,6 +287,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
           AuthInput(
             label: 'Full name',
             controller: name,
+            hintText: 'Juan Dela Cruz',
             fieldKey: const ValueKey('registration-name'),
             icon: Icons.person_outline,
             keyboardType: TextInputType.name,
@@ -296,6 +298,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
           AuthInput(
             label: 'Email address',
             controller: email,
+            hintText: 'you@example.com',
             fieldKey: const ValueKey('registration-email'),
             icon: Icons.mail_outline,
             keyboardType: TextInputType.emailAddress,
@@ -311,6 +314,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
           AuthInput(
             label: 'Phone number',
             controller: phone,
+            hintText: '+639171234567',
             fieldKey: const ValueKey('registration-phone'),
             icon: Icons.phone_outlined,
             keyboardType: TextInputType.phone,
@@ -323,6 +327,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
           AuthInput(
             label: 'Home area / city',
             controller: area,
+            hintText: 'Makati City',
             fieldKey: const ValueKey('registration-area'),
             icon: Icons.location_on_outlined,
             keyboardType: TextInputType.streetAddress,
@@ -333,11 +338,16 @@ class _RegistrationPageState extends State<RegistrationPage> {
           AuthInput(
             label: 'Password',
             controller: password,
+            hintText: 'Create a password',
             fieldKey: const ValueKey('registration-password'),
             password: true,
             icon: Icons.lock_outline,
             inputAction: TextInputAction.next,
-            helperText: 'Use at least 6 characters.',
+            helperText:
+                password.text.trim().length >= 6 &&
+                    utf8.encode(password.text.trim()).length <= 72
+                ? 'Minimum length met'
+                : 'Use at least 6 characters.',
             autofillHints: const [AutofillHints.newPassword],
             autovalidateMode: AutovalidateMode.onUserInteraction,
             validator: (v) => v == null || v.trim().length < 6
@@ -349,6 +359,8 @@ class _RegistrationPageState extends State<RegistrationPage> {
           AuthInput(
             label: 'Confirm password',
             controller: confirm,
+            hintText: 'Re-enter your password',
+            bottomSpacing: 0,
             fieldKey: const ValueKey('registration-confirm'),
             password: true,
             icon: Icons.lock_outline,
@@ -378,90 +390,220 @@ class _RegistrationPageState extends State<RegistrationPage> {
     ),
   );
 
+  Widget photoPicker() => Column(
+    children: [
+      Semantics(
+        button: true,
+        label: 'Profile photo',
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: working ? null : () => chooseImage(document: false),
+          child: Stack(
+            children: [
+              CircleAvatar(
+                radius: 43,
+                backgroundColor: Colors.white,
+                child: CircleAvatar(
+                  radius: 40,
+                  backgroundColor: pale,
+                  backgroundImage: photo == null
+                      ? null
+                      : MemoryImage(photo!.bytes),
+                  child: photo == null
+                      ? const Icon(
+                          Icons.person_outline_rounded,
+                          size: 40,
+                          color: teal,
+                        )
+                      : null,
+                ),
+              ),
+              const Positioned(
+                right: 0,
+                bottom: 0,
+                child: CircleAvatar(
+                  radius: 16,
+                  backgroundColor: Colors.white,
+                  child: CircleAvatar(
+                    radius: 14,
+                    backgroundColor: teal,
+                    child: Icon(
+                      Icons.camera_alt_outlined,
+                      size: 16,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(height: 8),
+      const Text('Profile photo', style: AppText.section),
+      Text(
+        photo == null
+            ? 'Optional · up to 2 MB.'
+            : 'Photo selected · local preview only',
+        textAlign: TextAlign.center,
+        style: AppText.caption,
+      ),
+      Wrap(
+        alignment: WrapAlignment.center,
+        children: [
+          TextButton(
+            key: const ValueKey('registration-photo'),
+            onPressed: working ? null : () => chooseImage(document: false),
+            child: Text(photo == null ? 'Choose photo' : 'Change photo'),
+          ),
+          if (photo != null) ...[
+            TextButton(
+              onPressed: () => preview(photo!, 'Profile photo preview'),
+              child: const Text('Preview photo'),
+            ),
+            TextButton(
+              onPressed: () => setState(() => photo = null),
+              child: const Text('Remove photo'),
+            ),
+          ],
+        ],
+      ),
+    ],
+  );
+
+  Widget documentPicker(FormFieldState<SelectedProof> field) {
+    final selected = identity;
+    return AnimatedContainer(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : AppSize.motion,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: field.hasError
+              ? Theme.of(context).colorScheme.error
+              : selected == null
+              ? line
+              : teal,
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x092D5A49),
+            blurRadius: 12,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.badge_outlined, size: 22, color: teal),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text('Identity verification', style: AppText.section),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'An ID image is required to create your account. Verification is currently simulated.',
+            style: AppText.caption,
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              if (selected != null) ...[
+                Tooltip(
+                  message: 'Preview identity document',
+                  child: InkWell(
+                    onTap: () => preview(selected, 'Identity document preview'),
+                    child: Container(
+                      width: 56,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        color: pale,
+                        image: DecorationImage(
+                          image: MemoryImage(selected.bytes),
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      selected == null
+                          ? 'No document selected'
+                          : 'Document selected · not uploaded',
+                      style: AppText.caption.copyWith(
+                        color: selected == null ? muted : teal,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (selected != null)
+                      Text(
+                        selected.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.caption,
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          TextButton.icon(
+            key: const ValueKey('registration-identity'),
+            style: TextButton.styleFrom(backgroundColor: pale),
+            onPressed: working ? null : () => chooseImage(document: true),
+            icon: const Icon(Icons.file_upload_outlined, size: 20),
+            label: Text(
+              selected == null ? 'Choose document image' : 'Replace document',
+              textAlign: TextAlign.center,
+            ),
+          ),
+          if (selected != null)
+            Wrap(
+              alignment: WrapAlignment.spaceEvenly,
+              children: [
+                TextButton(
+                  onPressed: () =>
+                      preview(selected, 'Identity document preview'),
+                  child: const Text('Preview document'),
+                ),
+                TextButton(
+                  onPressed: () {
+                    setState(() => identity = null);
+                    field.didChange(null);
+                  },
+                  child: const Text('Remove document'),
+                ),
+              ],
+            ),
+          if (field.hasError) errorText(field.errorText!),
+        ],
+      ),
+    );
+  }
+
   Widget profile() => Form(
     key: profileForm,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        HomeSurface(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Profile photo',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Stack(
-                    children: [
-                      CircleAvatar(
-                        radius: 30,
-                        backgroundColor: homeSage,
-                        backgroundImage: photo == null
-                            ? null
-                            : MemoryImage(photo!.bytes),
-                        child: photo == null
-                            ? const Icon(
-                                Icons.person_outline,
-                                size: 30,
-                                color: homeGreen,
-                              )
-                            : null,
-                      ),
-                      const Positioned(
-                        right: 0,
-                        bottom: 0,
-                        child: Icon(
-                          Icons.add_a_photo_outlined,
-                          size: 18,
-                          color: homeGreen,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      photo == null
-                          ? 'Optional · up to 2 MB.'
-                          : 'Photo selected · local preview only',
-                      style: const TextStyle(fontSize: 12, color: homeMuted),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 4,
-                children: [
-                  TextButton.icon(
-                    key: const ValueKey('registration-photo'),
-                    onPressed: working
-                        ? null
-                        : () => chooseImage(document: false),
-                    icon: const Icon(Icons.add_a_photo_outlined, size: 18),
-                    label: Text(
-                      photo == null ? 'Choose photo' : 'Change photo',
-                    ),
-                  ),
-                  if (photo != null) ...[
-                    TextButton(
-                      onPressed: () => preview(photo!, 'Profile photo preview'),
-                      child: const Text('Preview photo'),
-                    ),
-                    TextButton(
-                      onPressed: () => setState(() => photo = null),
-                      child: const Text('Remove photo'),
-                    ),
-                  ],
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
+        photoPicker(),
+        const SizedBox(height: 6),
         FormField<SelectedProof>(
           key: identityField,
           initialValue: identity,
@@ -469,89 +611,17 @@ class _RegistrationPageState extends State<RegistrationPage> {
           validator: (image) => image == null
               ? 'Choose an identity document image to continue.'
               : null,
-          builder: (field) => HomeSurface(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Row(
-                  children: [
-                    Icon(Icons.badge_outlined, size: 22, color: homeGreen),
-                    SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Identity verification',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Identity checks help people know who they are meeting. Verification is currently simulated.',
-                  style: TextStyle(fontSize: 12, color: homeMuted),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  identity == null
-                      ? 'No document selected'
-                      : 'Document selected · not uploaded',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: homeGreen,
-                  ),
-                ),
-                if (identity != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      identity!.name,
-                      style: const TextStyle(fontSize: 12, color: homeMuted),
-                    ),
-                  ),
-                Wrap(
-                  spacing: 4,
-                  children: [
-                    TextButton.icon(
-                      key: const ValueKey('registration-identity'),
-                      onPressed: working
-                          ? null
-                          : () => chooseImage(document: true),
-                      icon: const Icon(Icons.file_open_outlined, size: 18),
-                      label: Text(
-                        identity == null
-                            ? 'Choose document image'
-                            : 'Replace document',
-                      ),
-                    ),
-                    if (identity != null) ...[
-                      TextButton(
-                        onPressed: () =>
-                            preview(identity!, 'Identity document preview'),
-                        child: const Text('Preview document'),
-                      ),
-                      TextButton(
-                        onPressed: () {
-                          setState(() => identity = null);
-                          field.didChange(null);
-                        },
-                        child: const Text('Remove document'),
-                      ),
-                    ],
-                  ],
-                ),
-                if (field.hasError) errorText(field.errorText!),
-              ],
-            ),
-          ),
+          builder: documentPicker,
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         const Text(
-          'Profile and ID images are local previews only; their files are not uploaded or saved. Choose JPG, PNG or WebP images up to 2 MB.',
-          style: TextStyle(fontSize: 12, color: homeMuted),
+          'JPG, PNG or WebP · Up to 2 MB per image',
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 3),
+        const Text(
+          'Profile and ID images are local previews only. Files are not uploaded or saved.',
+          style: AppText.caption,
         ),
         if (picking)
           const Padding(
@@ -585,31 +655,29 @@ class _RegistrationPageState extends State<RegistrationPage> {
                           },
                   ),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Padding(
-                          padding: EdgeInsets.only(top: 12),
-                          child: Text(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 4,
+                        children: [
+                          const Text(
                             'I agree to the',
-                            style: TextStyle(fontSize: 12),
+                            style: TextStyle(fontSize: 13),
                           ),
-                        ),
-                        Wrap(
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            TextButton(
-                              onPressed: () => legal(privacy: false),
-                              child: const Text('Terms of Service'),
-                            ),
-                            const Text('and', style: TextStyle(fontSize: 12)),
-                            TextButton(
-                              onPressed: () => legal(privacy: true),
-                              child: const Text('Privacy Policy'),
-                            ),
-                          ],
-                        ),
-                      ],
+                          legalLink(false),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Text(
+                                'and ',
+                                style: TextStyle(fontSize: 13),
+                              ),
+                              Flexible(child: legalLink(true)),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -622,63 +690,198 @@ class _RegistrationPageState extends State<RegistrationPage> {
     ),
   );
 
+  Widget legalLink(bool privacy) => TextButton(
+    style: TextButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+      minimumSize: const Size(0, 32),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      textStyle: const TextStyle(
+        fontFamily: AppText.font,
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        decoration: TextDecoration.underline,
+      ),
+    ),
+    onPressed: () => legal(privacy: privacy),
+    child: Text(privacy ? 'Privacy Policy' : 'Terms of Service'),
+  );
+
+  Widget header(BuildContext context) {
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 260);
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: IconButton(
+                  key: const ValueKey('registration-back'),
+                  tooltip: step == 0 ? 'Back to login' : 'Previous step',
+                  onPressed: working ? null : back,
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    side: const BorderSide(color: line),
+                  ),
+                  icon: const Icon(Icons.arrow_back_rounded, size: 21),
+                ),
+              ),
+            ),
+            Image.asset(
+              mascotAsset,
+              width: 58,
+              height: 58,
+              semanticLabel: 'Errandly',
+            ),
+            Expanded(
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  'Step ${step + 1} of 2',
+                  textAlign: TextAlign.end,
+                  style: AppText.caption.copyWith(
+                    color: teal,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            for (int i = 0; i < 2; i++) ...[
+              if (i > 0) const SizedBox(width: 6),
+              Expanded(
+                child: AnimatedContainer(
+                  duration: duration,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: i <= step ? teal : line,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget content(BuildContext context) => IgnorePointer(
+    ignoring: working,
+    child: Entrance(
+      key: ValueKey('registration-step-$step'),
+      duration: const Duration(milliseconds: 260),
+      offset: 10,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              step == 0 ? 'Create your account' : 'Complete your profile',
+              textAlign: TextAlign.center,
+              style: AppText.heading.copyWith(letterSpacing: -.6),
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            step == 0
+                ? 'Create one account to request errands, complete tasks, and earn with Errandly.'
+                : 'Help us build a safer and more trusted Errandly community.',
+            textAlign: TextAlign.center,
+            style: AppText.caption.copyWith(fontSize: 13),
+          ),
+          const SizedBox(height: 18),
+          if (step == 0) details() else profile(),
+          if (error != null) ...[
+            KeyedSubtree(key: errorAnchor, child: errorText(error!)),
+            TextButton(
+              onPressed: () => goTo(0),
+              child: const Text('Review account details'),
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: allowExit,
     onPopInvokedWithResult: (didPop, _) {
       if (!didPop) back();
     },
-    child: OnboardingScaffold(
-      headerLabel: 'Step ${step + 1} of 2',
-      progress: (step + 1) / 2,
-      backLabel: step == 0 ? 'Back to login' : 'Previous step',
-      backKey: const ValueKey('registration-back'),
-      onBack: working ? null : back,
-      controller: scroll,
-      action: ListenableBuilder(
-        listenable: widget.store,
-        builder: (context, _) => AsyncActionButton(
-          key: ValueKey('registration-action-$step'),
-          label: step == 1 ? 'Create account' : 'Continue',
-          loadingLabel: 'Creating…',
-          enabled: !working && !widget.store.busy && (step != 1 || agreed),
-          onPressed: advance,
-        ),
-      ),
-      child: IgnorePointer(
-        ignoring: working,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(
-                step == 0 ? 'Create your account' : 'Complete your profile',
-                style: AppText.heading,
+    child: Theme(
+      data: authFormTheme(registration: true),
+      child: Scaffold(
+        body: DecoratedBox(
+          decoration: authBackground,
+          child: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: AppSize.onboardingWidth,
+                ),
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final inset = box.maxWidth < 360 ? 16.0 : 22.0;
+                    final action = Padding(
+                      padding: EdgeInsets.fromLTRB(inset, 10, inset, 12),
+                      child: ListenableBuilder(
+                        listenable: widget.store,
+                        builder: (context, _) => AsyncActionButton(
+                          key: ValueKey('registration-action-$step'),
+                          label: step == 1 ? 'Create account' : 'Continue',
+                          loadingLabel: 'Creating…',
+                          enabled:
+                              !working &&
+                              !widget.store.busy &&
+                              (step != 1 || agreed),
+                          onPressed: advance,
+                        ),
+                      ),
+                    );
+                    final pin = box.maxHeight >= 180;
+                    final body = SingleChildScrollView(
+                      controller: scroll,
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(inset, 10, inset, 8),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                header(context),
+                                const SizedBox(height: 18),
+                                content(context),
+                              ],
+                            ),
+                          ),
+                          if (!pin) action,
+                        ],
+                      ),
+                    );
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: body),
+                        if (pin) action,
+                      ],
+                    );
+                  },
+                ),
               ),
             ),
-            const SizedBox(height: AppSpace.sm),
-            Text(
-              step == 0
-                  ? 'Create one account to request errands, complete tasks, and earn with Errandly.'
-                  : 'Help us build a safer and more trusted Errandly community.',
-              style: AppText.caption,
-            ),
-            const SizedBox(height: AppSpace.lg),
-            Entrance(
-              key: ValueKey('registration-step-$step'),
-              duration: AppSize.motion,
-              offset: 8,
-              child: step == 0 ? details() : profile(),
-            ),
-            if (error != null) ...[
-              KeyedSubtree(key: errorAnchor, child: errorText(error!)),
-              TextButton(
-                onPressed: () => goTo(0),
-                child: const Text('Review account details'),
-              ),
-            ],
-          ],
+          ),
         ),
       ),
     ),

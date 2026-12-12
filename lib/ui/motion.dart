@@ -42,7 +42,9 @@ class AsyncActionButton extends StatefulWidget {
     required this.onPressed,
     this.loadingLabel = 'Saving…',
     this.enabled = true,
+    this.icon,
   });
+  final IconData? icon;
   final String label, loadingLabel;
   final Future<void> Function() onPressed;
   final bool enabled;
@@ -66,7 +68,9 @@ class _AsyncActionButtonState extends State<AsyncActionButton> {
   Widget build(BuildContext context) => FilledButton(
     onPressed: working || !widget.enabled ? null : run,
     child: AnimatedSwitcher(
-      duration: const Duration(milliseconds: 150),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 180),
       child: working
           ? Row(
               key: const ValueKey('working'),
@@ -85,7 +89,18 @@ class _AsyncActionButtonState extends State<AsyncActionButton> {
                 Flexible(child: Text(widget.loadingLabel)),
               ],
             )
-          : Text(widget.label, key: const ValueKey('ready')),
+          : widget.icon == null
+          ? Text(widget.label, key: const ValueKey('ready'))
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(widget.icon, size: 18),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(widget.label, textAlign: TextAlign.center),
+                ),
+              ],
+            ),
     ),
   );
 }

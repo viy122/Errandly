@@ -216,10 +216,12 @@ void main() {
       }
       s.setMode(false);
       await tester.pumpAndSettle();
-      for (final label
-          in width >= 980
-              ? ['My Errands', 'Wallet', 'Post an errand', 'Home']
-              : ['My Errands', 'Post an errand', 'Wallet', 'Home']) {
+      for (final label in [
+        'My Errands',
+        width >= 980 ? 'Post an errand' : 'Post',
+        'Wallet',
+        'Home',
+      ]) {
         await tester.tap(find.text(label).first);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: label);

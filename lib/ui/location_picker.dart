@@ -23,19 +23,25 @@ class LocationPicker extends StatelessWidget {
   Widget build(BuildContext context) => ConstrainedBox(
     constraints: const BoxConstraints(maxWidth: 320),
     child: TextButton(
+      style: TextButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+      ),
       onPressed: () => chooseListingArea(context, store),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.public, size: 18, color: teal),
+            const Icon(Icons.location_on_outlined, size: 17, color: teal),
             const SizedBox(width: 8),
             Flexible(
               child: Text(
                 store.browseNearby
                     ? 'Nearby · ${store.nearbyRadiusKm.toInt()} km'
+                    : store.browseArea == 'All locations'
+                    ? 'Choose city'
                     : store.browseArea,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 12,

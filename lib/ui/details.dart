@@ -199,6 +199,7 @@ class _TaskDetailsState extends State<TaskDetails> {
             e.budget == 0 ||
             (e.receipt && e.itemPhoto && e.actualCost != null))
           FilledButton.icon(
+            key: const ValueKey('job-advance'),
             onPressed: () => attempt(context, () => s.advance(e)),
             icon: const Icon(Icons.arrow_forward, size: 17),
             label: Text(
@@ -220,6 +221,7 @@ class _TaskDetailsState extends State<TaskDetails> {
           ),
           const SizedBox(height: 18),
           Text(
+            key: const ValueKey('handoff-code'),
             'Completion PIN: ${e.pin}',
             textAlign: TextAlign.center,
             style: const TextStyle(
@@ -262,6 +264,7 @@ class _TaskDetailsState extends State<TaskDetails> {
           ),
           const SizedBox(height: 12),
           AsyncActionButton(
+            key: const ValueKey('handoff-verify'),
             label: 'Verify handoff',
             loadingLabel: 'Verifying…',
             onPressed: verifyHandoff,
@@ -316,6 +319,7 @@ class _TaskDetailsState extends State<TaskDetails> {
           ),
           const SizedBox(height: 12),
           AsyncActionButton(
+            key: const ValueKey('handoff-complete'),
             label: 'Yes, Complete Errand',
             loadingLabel: 'Releasing payment…',
             enabled: !s.busy,
@@ -534,6 +538,7 @@ class _TaskDetailsState extends State<TaskDetails> {
                                 s.currentId != e.ownerId &&
                                 s.runnerMode)
                               FilledButton(
+                                key: const ValueKey('job-accept'),
                                 onPressed: () => acceptDialog(
                                   context,
                                   s,
@@ -708,11 +713,14 @@ class _TaskDetailsState extends State<TaskDetails> {
                 ),
               ],
             ),
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Avatar(owner, size: 34),
-                const SizedBox(width: 10),
-                Expanded(
+                SizedBox(
+                  width: 160,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -834,6 +842,7 @@ class _TaskDetailsState extends State<TaskDetails> {
               const SizedBox(height: 14),
             ],
             Panel(
+              key: const ValueKey('secured-summary'),
               color: canvas,
               padding: 16,
               child: Column(
@@ -1304,246 +1313,273 @@ class _ChatPanelState extends State<ChatPanel> {
           });
         }
       }
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Avatar(other),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        other.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      Text(
-                        e.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11, color: muted),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Close chat',
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Tag(e.label),
-                const SizedBox(width: 10),
-                const Icon(Icons.lock_outline, size: 13, color: muted),
-                const SizedBox(width: 5),
-                const Expanded(
-                  child: Text(
-                    'Private conversation',
-                    style: TextStyle(fontSize: 10, color: muted),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            const Text(
-              'Keep payments and conversations inside Errandly.',
-              style: TextStyle(fontSize: 11, color: muted),
-            ),
-            const Divider(height: 22),
-            Flexible(
-              child: SingleChildScrollView(
-                controller: scroll,
+      return LayoutBuilder(
+        builder: (context, box) {
+          final compact =
+              box.maxHeight < 420 ||
+              MediaQuery.textScalerOf(context).scale(14) > 21;
+          final header = Row(
+            children: [
+              Avatar(other),
+              const SizedBox(width: 12),
+              Expanded(
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (messages.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 24),
-                        child: Column(
+                    Text(
+                      other.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    Text(
+                      e.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, color: muted),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Close chat',
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close),
+              ),
+            ],
+          );
+          final shortcuts = Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 4,
+            children: [
+              if (e.proofFiles.isNotEmpty)
+                TextButton.icon(
+                  onPressed: () => sheet(
+                    context,
+                    SingleChildScrollView(
+                      padding: const EdgeInsets.all(18),
+                      child: ProofGallery(store: s, errand: e),
+                    ),
+                  ),
+                  icon: const Icon(Icons.image_outlined, size: 16),
+                  label: const Text(
+                    'View saved proof',
+                    style: TextStyle(fontSize: 11),
+                  ),
+                ),
+              TextButton.icon(
+                onPressed: sending || s.busy
+                    ? null
+                    : () => send(
+                        '📍 I’m at ${e.progress < 3 ? e.pickup : e.destination}.',
+                      ),
+                icon: const Icon(Icons.location_on_outlined, size: 16),
+                label: const Text(
+                  'Location update',
+                  style: TextStyle(fontSize: 11),
+                ),
+              ),
+            ],
+          );
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!compact) header,
+                Expanded(
+                  child: SingleChildScrollView(
+                    controller: scroll,
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (compact) header,
+                        const SizedBox(height: 6),
+                        Row(
                           children: [
-                            Icon(
-                              Icons.chat_bubble_outline,
-                              size: 26,
-                              color: teal,
+                            Flexible(child: Tag(e.label)),
+                            const SizedBox(width: 10),
+                            const Icon(
+                              Icons.lock_outline,
+                              size: 13,
+                              color: muted,
                             ),
-                            SizedBox(height: 8),
-                            Text(
-                              'Start the conversation',
-                              style: TextStyle(fontWeight: FontWeight.w700),
-                            ),
-                            SizedBox(height: 4),
-                            Text(
-                              'Ask about the errand or confirm the pickup details.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 11, color: muted),
+                            const SizedBox(width: 5),
+                            const Expanded(
+                              child: Text(
+                                'Private conversation',
+                                style: TextStyle(fontSize: 12, color: muted),
+                              ),
                             ),
                           ],
                         ),
-                      ),
-                    for (final m in messages)
-                      Entrance(
-                        key: ValueKey((
-                          m.errandId,
-                          m.senderId,
-                          m.recipientId,
-                          m.date,
-                          m.text,
-                        )),
-                        duration: const Duration(milliseconds: 220),
-                        offset: 8,
-                        child: Align(
-                          alignment: m.senderId == s.currentId
-                              ? Alignment.centerRight
-                              : Alignment.centerLeft,
-                          child: Container(
-                            margin: const EdgeInsets.only(bottom: 12),
-                            padding: const EdgeInsets.all(12),
-                            constraints: BoxConstraints(
-                              maxWidth: (MediaQuery.sizeOf(context).width * .78)
-                                  .clamp(160.0, 360.0),
-                            ),
-                            decoration: BoxDecoration(
-                              color: m.senderId == s.currentId
-                                  ? forest
-                                  : canvas,
-                              borderRadius: BorderRadius.only(
-                                topLeft: const Radius.circular(18),
-                                topRight: const Radius.circular(18),
-                                bottomLeft: Radius.circular(
-                                  m.senderId == s.currentId ? 18 : 5,
-                                ),
-                                bottomRight: Radius.circular(
-                                  m.senderId == s.currentId ? 5 : 18,
-                                ),
-                              ),
-                              border: Border.all(
-                                color: m.senderId == s.currentId
-                                    ? forest
-                                    : line,
-                              ),
-                            ),
+                        const SizedBox(height: 10),
+                        const Text(
+                          'Keep payments and conversations inside Errandly.',
+                          style: TextStyle(fontSize: 12, color: muted),
+                        ),
+                        const Divider(height: 22),
+
+                        if (messages.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 24),
                             child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  s.users[m.senderId]!.firstName,
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                    color: m.senderId == s.currentId
-                                        ? Colors.white70
-                                        : teal,
-                                  ),
+                                Icon(
+                                  Icons.chat_bubble_outline,
+                                  size: 26,
+                                  color: teal,
                                 ),
-                                const SizedBox(height: 5),
+                                SizedBox(height: 8),
                                 Text(
-                                  m.text,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    height: 1.5,
-                                    color: m.senderId == s.currentId
-                                        ? Colors.white
-                                        : ink,
-                                  ),
+                                  'Start the conversation',
+                                  style: TextStyle(fontWeight: FontWeight.w600),
                                 ),
-                                const SizedBox(height: 5),
+                                SizedBox(height: 4),
                                 Text(
-                                  timeLabel(m.date),
-                                  style: TextStyle(
-                                    color: m.senderId == s.currentId
-                                        ? Colors.white70
-                                        : muted,
-                                    fontSize: 9,
-                                  ),
+                                  'Ask about the errand or confirm the pickup details.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(fontSize: 11, color: muted),
                                 ),
                               ],
                             ),
                           ),
+                        for (final m in messages)
+                          Entrance(
+                            key: ValueKey((
+                              m.errandId,
+                              m.senderId,
+                              m.recipientId,
+                              m.date,
+                              m.text,
+                            )),
+                            duration: const Duration(milliseconds: 220),
+                            offset: 8,
+                            child: Align(
+                              alignment: m.senderId == s.currentId
+                                  ? Alignment.centerRight
+                                  : Alignment.centerLeft,
+                              child: Container(
+                                margin: const EdgeInsets.only(bottom: 12),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 10,
+                                ),
+                                constraints: BoxConstraints(
+                                  maxWidth:
+                                      (MediaQuery.sizeOf(context).width * .78)
+                                          .clamp(160.0, 360.0),
+                                ),
+                                decoration: BoxDecoration(
+                                  color: m.senderId == s.currentId
+                                      ? forest
+                                      : pale,
+                                  borderRadius: BorderRadius.only(
+                                    topLeft: const Radius.circular(18),
+                                    topRight: const Radius.circular(18),
+                                    bottomLeft: Radius.circular(
+                                      m.senderId == s.currentId ? 18 : 5,
+                                    ),
+                                    bottomRight: Radius.circular(
+                                      m.senderId == s.currentId ? 5 : 18,
+                                    ),
+                                  ),
+                                  border: Border.all(
+                                    color: m.senderId == s.currentId
+                                        ? forest
+                                        : line,
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      s.users[m.senderId]!.firstName,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: m.senderId == s.currentId
+                                            ? Colors.white70
+                                            : teal,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 5),
+                                    Text(
+                                      m.text,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        height: 1.5,
+                                        color: m.senderId == s.currentId
+                                            ? Colors.white
+                                            : ink,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 5),
+                                    Text(
+                                      timeLabel(m.date),
+                                      style: TextStyle(
+                                        color: m.senderId == s.currentId
+                                            ? Colors.white70
+                                            : muted,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+
+                        if (compact) shortcuts,
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: text,
+                        enabled: !sending,
+                        minLines: 1,
+                        maxLines: 3,
+                        textInputAction: TextInputAction.send,
+                        onChanged: (_) => setState(() {}),
+                        onSubmitted: (_) => send(),
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          hintText: 'Write a message…',
                         ),
                       ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.filled(
+                      onPressed: sending || s.busy || text.text.trim().isEmpty
+                          ? null
+                          : () => send(),
+                      tooltip: 'Send message',
+                      icon: sending
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.send_rounded),
+                    ),
                   ],
                 ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: text,
-                    enabled: !sending,
-                    textInputAction: TextInputAction.send,
-                    onChanged: (_) => setState(() {}),
-                    onSubmitted: (_) => send(),
-                    decoration: const InputDecoration(
-                      hintText: 'Write a message…',
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                IconButton.filled(
-                  onPressed: sending || s.busy || text.text.trim().isEmpty
-                      ? null
-                      : () => send(),
-                  tooltip: 'Send message',
-                  icon: sending
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Icon(Icons.send_outlined),
-                ),
+
+                if (!compact) shortcuts,
               ],
             ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: [
-                if (e.proofFiles.isNotEmpty)
-                  TextButton.icon(
-                    onPressed: () => sheet(
-                      context,
-                      SingleChildScrollView(
-                        padding: const EdgeInsets.all(18),
-                        child: ProofGallery(store: s, errand: e),
-                      ),
-                    ),
-                    icon: const Icon(Icons.image_outlined, size: 16),
-                    label: const Text(
-                      'View saved proof',
-                      style: TextStyle(fontSize: 11),
-                    ),
-                  ),
-                TextButton.icon(
-                  onPressed: sending || s.busy
-                      ? null
-                      : () => send(
-                          '📍 I’m at ${e.progress < 3 ? e.pickup : e.destination}.',
-                        ),
-                  icon: const Icon(Icons.location_on_outlined, size: 16),
-                  label: const Text(
-                    'Location update',
-                    style: TextStyle(fontSize: 11),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+          );
+        },
       );
     },
   );
@@ -1581,7 +1617,7 @@ class MessagesPage extends StatelessWidget {
             Badge(
               key: ValueKey('thread-unread-${e.id}-$otherId'),
               isLabelVisible: unread,
-              backgroundColor: homeGreen,
+              backgroundColor: amber,
               child: CircleAvatar(
                 radius: 21,
                 backgroundColor: homeSage,
@@ -1598,15 +1634,32 @@ class MessagesPage extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    other.name,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
-                      color: homeInk,
-                    ),
+                  Wrap(
+                    spacing: 8,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        other.name,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: unread
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                          color: homeInk,
+                        ),
+                      ),
+                      if (entries.isNotEmpty)
+                        Text(
+                          timeLabel(entries.last.date),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: homeMuted,
+                          ),
+                        ),
+                    ],
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -1655,11 +1708,22 @@ class MessagesPage extends StatelessWidget {
                 : null,
           ),
           if (list.isEmpty)
-            const PageEmptyState(
-              'No conversations yet',
-              'Message a requester from an errand to start a conversation.',
-              compact: true,
-              icon: Icons.chat_bubble_outline,
+            Padding(
+              padding: EdgeInsets.only(
+                top: modal
+                    ? 12
+                    : (MediaQuery.sizeOf(context).height * .14).clamp(
+                        16.0,
+                        126.0,
+                      ),
+              ),
+              child: PageEmptyState(
+                'No conversations yet',
+                store.runnerMode
+                    ? 'Message a requester from an errand to start a conversation.'
+                    : 'Conversations with runners will appear here.',
+                icon: Icons.chat_bubble_outline,
+              ),
             ),
           if (list.isNotEmpty)
             HomeSurface(

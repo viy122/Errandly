@@ -142,6 +142,8 @@ void main() {
       final address = find.widgetWithText(TextFormField, 'Pickup address');
       await tester.ensureVisible(address);
       await tester.enterText(address, 'Changed pickup');
+      // Draft writes are debounced independently of field animations.
+      await tester.pump(const Duration(milliseconds: 350));
       await tester.pumpAndSettle();
       final changed = s.preferences.draftFor('anna')!;
       expect(changed['pickupPoint'], isNull);

@@ -12,6 +12,7 @@ import 'map_point_picker.dart';
 import 'errand_map.dart';
 import 'payment_choices.dart';
 import 'layout_widgets.dart';
+import 'design_tokens.dart';
 
 class PostForm extends StatefulWidget {
   const PostForm({super.key, required this.store, required this.onPublished});
@@ -28,6 +29,7 @@ class _PostFormState extends State<PostForm> {
       _published = false,
       _publishing = false;
   String? _draftMessage;
+  bool _draftFailed = false;
   late final String _draftOwner;
   String _postId = 'e${DateTime.now().microsecondsSinceEpoch}';
   final form = GlobalKey<FormState>();
@@ -149,14 +151,17 @@ class _PostFormState extends State<PostForm> {
     try {
       await widget.store.preferences.saveDraft(_draftOwner, data);
       if (mounted && !_published) {
-        setState(() => _draftMessage = 'Draft saved on this device.');
+        setState(() {
+          _draftFailed = false;
+          _draftMessage = 'Draft saved on this device.';
+        });
       }
     } on StateError {
       if (mounted) {
-        setState(
-          () => _draftMessage =
-              'Could not save this draft on your device. Keep this form open.',
-        );
+        setState(() {
+          _draftFailed = true;
+          _draftMessage = 'Draft not saved. Keep this form open.';
+        });
       }
     }
   }
@@ -213,7 +218,12 @@ class _PostFormState extends State<PostForm> {
     } on StateError {
       /* Fields are still cleared for this session. */
     }
-    if (mounted) setState(() => _draftMessage = null);
+    if (mounted) {
+      setState(() {
+        _draftFailed = false;
+        _draftMessage = null;
+      });
+    }
   }
 
   double parsedAmount(String text) {
@@ -256,7 +266,7 @@ class _PostFormState extends State<PostForm> {
     FocusScope.of(context).unfocus();
     setState(() => step++);
     _changed();
-    revealAfterLayout(progressHeading.currentContext!);
+    revealAfterLayout(progressHeading.currentContext!, alignment: 0);
   }
 
   Future<void> publish() async {
@@ -268,6 +278,7 @@ class _PostFormState extends State<PostForm> {
     }
     if (!deadlineAt.isAfter(DateTime.now())) {
       setState(() => step = 0);
+      revealAfterLayout(progressHeading.currentContext!, alignment: 0);
       toast(
         context,
         'This draft deadline has passed. Choose a future deadline.',
@@ -438,36 +449,62 @@ class _PostFormState extends State<PostForm> {
   @override
   Widget build(BuildContext context) => Center(
     child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 780),
+      constraints: const BoxConstraints(maxWidth: 580),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const PageTitle(
-            'A little help starts here',
-            'Tell the community what you need. We’ll take it from there.',
-          ),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  _draftMessage ??
-                      'Your draft is saved automatically on this device.',
-                  style: const TextStyle(fontSize: 11, color: muted),
-                ),
-              ),
-              TextButton(
+          FormStepProgress(key: progressHeading, step: step),
+          LayoutBuilder(
+            builder: (context, box) {
+              final status = Row(
+                children: [
+                  Icon(
+                    _draftMessage == null
+                        ? Icons.save_outlined
+                        : _draftFailed
+                        ? Icons.error_outline
+                        : Icons.check_circle_outline,
+                    size: 17,
+                    color: _draftFailed ? AppColors.danger : teal,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      _draftMessage ??
+                          'Your draft is saved automatically on this device.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: _draftFailed ? AppColors.danger : muted,
+                      ),
+                    ),
+                  ),
+                ],
+              );
+              final discard = TextButton(
                 onPressed: _publishing ? null : _discardDraft,
                 child: const Text(
                   'Discard draft',
                   style: TextStyle(fontSize: 11),
                 ),
-              ),
-            ],
+              );
+              if (box.maxWidth < MediaQuery.textScalerOf(context).scale(280)) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [const SizedBox(height: 10), status, discard],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: status),
+                  discard,
+                ],
+              );
+            },
           ),
-          FormStepProgress(key: progressHeading, step: step),
-          const SizedBox(height: 18),
-          Panel(
-            padding: MediaQuery.sizeOf(context).width < 650 ? 16 : 24,
+          Entrance(
+            key: ValueKey('post-step-$step'),
+            offset: 8,
+            duration: AppMotion.duration(context, 240),
             child: Form(
               key: form,
               child: Column(
@@ -479,12 +516,16 @@ class _PostFormState extends State<PostForm> {
                       'Make it worth their while',
                       'All set? Let’s secure your payment.',
                     ][step],
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                    ),
+                    style: AppText.heading.copyWith(fontSize: 21),
                   ),
-                  const SizedBox(height: 18),
+                  if (step == 0) ...[
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Tell the community what you need. We’ll take it from there.',
+                      style: AppText.caption,
+                    ),
+                  ],
+                  const SizedBox(height: 12),
                   if (step == 0) ...[
                     if (widget.store.preferredRunnerId != null) ...[
                       note(
@@ -495,6 +536,7 @@ class _PostFormState extends State<PostForm> {
                     ],
                     const SectionHeading(
                       'Errand essentials',
+                      key: ValueKey('post-essentials'),
                       icon: Icons.edit_note_outlined,
                     ),
                     field('Errand title', title, hint: 'e.g. Buy 1 Yellow Pad'),
@@ -512,11 +554,25 @@ class _PostFormState extends State<PostForm> {
                     ),
                     const SectionHeading(
                       'Pickup & delivery',
+                      key: ValueKey('post-stops'),
                       icon: Icons.route_outlined,
                     ),
                     field(
                       'Pickup address',
                       pickup,
+                      trailing: IconButton(
+                        style: IconButton.styleFrom(foregroundColor: teal),
+                        tooltip: pickupPoint == null
+                            ? 'Choose pickup on map'
+                            : 'Change pickup pin',
+                        onPressed: routeWorking ? null : () => choosePin(true),
+                        icon: Icon(
+                          pickupPoint == null
+                              ? Icons.add_location_alt_outlined
+                              : Icons.location_on_rounded,
+                          size: 20,
+                        ),
+                      ),
                       hint: 'Street, barangay, city / province',
                       lines: 2,
                       onChanged: (_) {
@@ -527,19 +583,28 @@ class _PostFormState extends State<PostForm> {
                         _changed();
                       },
                     ),
-                    OutlinedButton.icon(
-                      onPressed: routeWorking ? null : () => choosePin(true),
-                      icon: const Icon(Icons.place_outlined),
-                      label: Text(
-                        pickupPoint == null
-                            ? 'Choose pickup on map'
-                            : 'Change pickup pin',
+                    if (pickupPoint != null)
+                      const Text(
+                        'Map pin selected',
+                        style: TextStyle(fontSize: 12, color: teal),
                       ),
-                    ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
                     field(
                       'Delivery address',
                       destination,
+                      trailing: IconButton(
+                        style: IconButton.styleFrom(foregroundColor: teal),
+                        tooltip: destinationPoint == null
+                            ? 'Choose drop-off on map'
+                            : 'Change drop-off pin',
+                        onPressed: routeWorking ? null : () => choosePin(false),
+                        icon: Icon(
+                          destinationPoint == null
+                              ? Icons.add_location_alt_outlined
+                              : Icons.location_on_rounded,
+                          size: 20,
+                        ),
+                      ),
                       hint: 'Any address, nearby or in another city',
                       lines: 2,
                       onChanged: (_) {
@@ -550,16 +615,12 @@ class _PostFormState extends State<PostForm> {
                         _changed();
                       },
                     ),
-                    OutlinedButton.icon(
-                      onPressed: routeWorking ? null : () => choosePin(false),
-                      icon: const Icon(Icons.place_outlined),
-                      label: Text(
-                        destinationPoint == null
-                            ? 'Choose drop-off on map'
-                            : 'Change drop-off pin',
+                    if (destinationPoint != null)
+                      const Text(
+                        'Map pin selected',
+                        style: TextStyle(fontSize: 12, color: teal),
                       ),
-                    ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
                     const SectionHeading(
                       'Travel & timing',
                       icon: Icons.schedule_outlined,
@@ -572,6 +633,8 @@ class _PostFormState extends State<PostForm> {
                     field(
                       'Estimated distance (km)',
                       distance,
+                      hint: "0.0",
+                      suffix: "km",
                       type: TextInputType.number,
                       onChanged: (_) {
                         setState(() => invalidateRoute(clearDistance: false));
@@ -622,12 +685,12 @@ class _PostFormState extends State<PostForm> {
                       const SizedBox(height: 8),
                       const Text(
                         'Uses pickup and drop-off pins with OSRM. Car-road estimate; motorcycle restrictions and traffic may differ.',
-                        style: TextStyle(fontSize: 11, color: muted),
+                        style: TextStyle(fontSize: 12, color: muted),
                       ),
                     ] else
                       const Text(
                         'For walking, cycling, transit or shipping, enter your trip distance manually.',
-                        style: TextStyle(fontSize: 11, color: muted),
+                        style: TextStyle(fontSize: 12, color: muted),
                       ),
                     if (routeError != null)
                       Text(
@@ -669,11 +732,18 @@ class _PostFormState extends State<PostForm> {
                       padding: const EdgeInsets.only(bottom: 16),
                       child: Text(
                         'Due ${deadlineLabel(deadlineAt)}',
+                        key: const ValueKey('post-deadline'),
                         style: const TextStyle(color: muted, fontSize: 12),
                       ),
                     ),
                     SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
+                      tileColor: pale,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                      ),
                       title: const Text(
                         'This is urgent',
                         style: TextStyle(fontSize: 13),
@@ -692,6 +762,7 @@ class _PostFormState extends State<PostForm> {
                     field(
                       'Special instructions (optional)',
                       instructions,
+                      hint: "Access details or handling preferences",
                       lines: 2,
                       validator: (_) => null,
                     ),
@@ -708,6 +779,8 @@ class _PostFormState extends State<PostForm> {
                     field(
                       'Item / purchase budget (₱)',
                       budget,
+                      prefix: "₱ ",
+                      hint: "0.00",
                       type: TextInputType.number,
                       onChanged: (_) => setState(() {}),
                       validator: (v) {
@@ -720,6 +793,8 @@ class _PostFormState extends State<PostForm> {
                     field(
                       'Runner payment (CY)',
                       fee,
+                      suffix: "CY",
+                      hint: "0.00",
                       type: TextInputType.number,
                       onChanged: (_) => setState(() {}),
                       validator: (v) {
@@ -729,37 +804,49 @@ class _PostFormState extends State<PostForm> {
                             : null;
                       },
                     ),
-                    infoRow(
-                      'Purchase budget',
-                      '₱${money(parsedAmount(budget.text))}',
-                    ),
-                    infoRow(
-                      'Runner earnings',
-                      '${money(parsedAmount(fee.text))} CY',
-                    ),
-                    infoRow(
-                      'Runner cash-out value',
-                      '₱${money(WalletRates.pesosForCashOut(parsedAmount(fee.text)))}',
-                    ),
-                    infoRow(
-                      'Service fee (10%, min 5 CY)',
-                      '${money(service)} CY',
-                    ),
-                    if (promo > 0)
-                      infoRow(
-                        'Welcome promo discount',
-                        '-${money(promo)} credits',
+                    const SizedBox(height: 4),
+                    Panel(
+                      key: const ValueKey('post-pricing'),
+                      padding: 14,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Text('Payment summary', style: AppText.section),
+                          const SizedBox(height: 6),
+                          infoRow(
+                            'Purchase budget',
+                            '₱${money(parsedAmount(budget.text))}',
+                          ),
+                          infoRow(
+                            'Runner earnings',
+                            '${money(parsedAmount(fee.text))} CY',
+                          ),
+                          infoRow(
+                            'Runner cash-out value',
+                            '₱${money(WalletRates.pesosForCashOut(parsedAmount(fee.text)))}',
+                          ),
+                          infoRow(
+                            'Service fee (10%, min 5 CY)',
+                            '${money(service)} CY',
+                          ),
+                          if (promo > 0)
+                            infoRow(
+                              'Welcome promo discount',
+                              '-${money(promo)} credits',
+                            ),
+                          const Divider(),
+                          infoRow(
+                            'Coins to secure',
+                            '${money(total)} CY',
+                            strong: true,
+                          ),
+                          infoRow(
+                            'Peso budget to secure separately',
+                            '₱${money(parsedAmount(budget.text))}',
+                            strong: true,
+                          ),
+                        ],
                       ),
-                    const Divider(),
-                    infoRow(
-                      'Coins to secure',
-                      '${money(total)} CY',
-                      strong: true,
-                    ),
-                    infoRow(
-                      'Peso budget to secure separately',
-                      '₱${money(parsedAmount(budget.text))}',
-                      strong: true,
                     ),
                     const SizedBox(height: 16),
                     note(
@@ -768,11 +855,13 @@ class _PostFormState extends State<PostForm> {
                   ],
                   if (step == 2) ...[
                     Panel(
-                      color: canvas,
+                      key: const ValueKey('post-payment'),
+                      color: Colors.white,
                       padding: 16,
                       child: Column(
                         children: [
                           infoRow('Your errand', title.text),
+                          const Divider(),
                           infoRow(
                             'Service fee (10%, min 5 CY)',
                             '${money(service)} CY',
@@ -794,12 +883,39 @@ class _PostFormState extends State<PostForm> {
                           infoRow(
                             'Separate peso purchase budget',
                             '₱${money(parsedAmount(budget.text))}',
+                            strong: true,
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(height: 20),
-                    infoRow('Coin payment method', 'Errandly Wallet'),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: pale,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.account_balance_wallet_outlined,
+                            color: teal,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: infoRow(
+                              'Coin payment method',
+                              'Errandly Wallet',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
                     if (parsedAmount(budget.text) > 0)
                       PurchasePaymentChoices(
                         value: budgetPayment,
@@ -814,8 +930,8 @@ class _PostFormState extends State<PostForm> {
                       'Publishing secures coins from your wallet and the separate peso budget through the selected simulated payment. No real money moves. Both are released only after verified handoff and requester confirmation.',
                     ),
                   ],
-                  const SizedBox(height: 24),
-                  Row(
+                  const SizedBox(height: 16),
+                  _StepActions(
                     children: [
                       if (step > 0) ...[
                         OutlinedButton(
@@ -823,25 +939,28 @@ class _PostFormState extends State<PostForm> {
                             FocusScope.of(context).unfocus();
                             setState(() => step--);
                             _changed();
-                            revealAfterLayout(progressHeading.currentContext!);
+                            revealAfterLayout(
+                              progressHeading.currentContext!,
+                              alignment: 0,
+                            );
                           },
                           child: const Text('Back'),
                         ),
-                        const SizedBox(width: 12),
                       ],
-                      Expanded(
-                        child: step < 2
-                            ? FilledButton(
-                                onPressed: next,
-                                child: const Text('Continue'),
-                              )
-                            : AsyncActionButton(
-                                label: 'Secure payment & publish',
-                                loadingLabel: 'Publishing…',
-                                enabled: !widget.store.busy,
-                                onPressed: publish,
-                              ),
-                      ),
+                      step < 2
+                          ? FilledButton(
+                              key: const ValueKey('post-continue'),
+                              onPressed: next,
+                              child: const Text('Continue'),
+                            )
+                          : AsyncActionButton(
+                              key: const ValueKey('post-publish'),
+                              label: 'Secure payment & publish',
+                              icon: Icons.lock_outline_rounded,
+                              loadingLabel: 'Publishing…',
+                              enabled: !widget.store.busy,
+                              onPressed: publish,
+                            ),
                     ],
                   ),
                 ],
@@ -851,5 +970,29 @@ class _PostFormState extends State<PostForm> {
         ],
       ),
     ),
+  );
+}
+
+class _StepActions extends StatelessWidget {
+  const _StepActions({required this.children});
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      if (children.length == 1) return children.single;
+      if (box.maxWidth < MediaQuery.textScalerOf(context).scale(335)) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [children.last, const SizedBox(height: 8), children.first],
+        );
+      }
+      return Row(
+        children: [
+          children.first,
+          const SizedBox(width: 10),
+          Expanded(child: children.last),
+        ],
+      );
+    },
   );
 }

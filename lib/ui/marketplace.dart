@@ -17,6 +17,7 @@ import 'location_status.dart';
 import 'page_widgets.dart';
 import 'errand_status_filter.dart';
 import 'design_tokens.dart';
+import 'motion.dart';
 
 class Marketplace extends StatefulWidget {
   const Marketplace({
@@ -120,8 +121,8 @@ class _MarketplaceState extends State<Marketplace> {
     if (s.browsingPosition == null || changeLocation) {
       final choice = await sheet<String>(
         context,
-        Padding(
-          padding: const EdgeInsets.all(20),
+        SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -133,7 +134,7 @@ class _MarketplaceState extends State<Marketplace> {
                       'Find nearby errands',
                       style: TextStyle(
                         fontSize: 18,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -443,11 +444,7 @@ class _MarketplaceState extends State<Marketplace> {
             onJobs: widget.onJobs,
             onWallet: widget.onWallet,
           ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: LocationPicker(store: s),
-          ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 14),
         ],
         TextField(
           key: const ValueKey('feed-search'),
@@ -459,12 +456,28 @@ class _MarketplaceState extends State<Marketplace> {
             fillColor: Colors.white,
           ),
         ),
-        const SizedBox(height: 12),
-        if (!widget.savedOnly) browseScope(),
+        const SizedBox(height: 8),
+        if (!widget.savedOnly)
+          AnimatedSize(
+            alignment: Alignment.topCenter,
+            duration: AppMotion.duration(context),
+            curve: AppMotion.curve,
+            child: browseScope(),
+          ),
         Row(
           children: [
+            if (!widget.savedOnly)
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: LocationPicker(store: s),
+                ),
+              ),
             Expanded(
               child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
                 key: const ValueKey('feed-filters'),
                 onPressed: locating ? null : openFilters,
                 icon: const Icon(Icons.tune_outlined, size: 18),
@@ -474,7 +487,7 @@ class _MarketplaceState extends State<Marketplace> {
               ),
             ),
             const SizedBox(width: 8),
-            IconButton(
+            IconButton.filledTonal(
               tooltip: 'Refresh errands',
               onPressed: refreshing ? null : refreshFeed,
               icon: refreshing
@@ -523,41 +536,63 @@ class _MarketplaceState extends State<Marketplace> {
           livePostPreview(),
           const SizedBox(height: 16),
         ],
-        if (list.isEmpty && !refreshing) ...[
-          PageEmptyState(
-            widget.savedOnly && !hasFilters
-                ? 'No saved errands yet'
-                : unavailable
-                ? 'No errands available right now.'
-                : 'No matching errands',
-            '',
-            compact: true,
-            icon: Icons.search_outlined,
+        Entrance(
+          key: ValueKey((
+            category,
+            sort,
+            refreshing,
+            s.browseArea,
+            s.browseNearby,
+            s.nearbyRadiusKm,
+            list.isEmpty,
+          )),
+          offset: 5,
+          duration: AppSize.motion,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (list.isEmpty && !refreshing) ...[
+                PageEmptyState(
+                  widget.savedOnly && !hasFilters
+                      ? 'No saved errands yet'
+                      : unavailable
+                      ? 'No errands available right now.'
+                      : 'No matching errands',
+                  hasFilters
+                      ? 'Try a different search or clear your filters.'
+                      : widget.savedOnly
+                      ? 'Save an errand to revisit it here.'
+                      : 'Check back for new requests.',
+                  compact: true,
+                  icon: Icons.search_outlined,
+                ),
+                if (hasFilters)
+                  TextButton(
+                    key: const ValueKey('clear-feed-filters'),
+                    onPressed: clearFilters,
+                    child: const Text('Clear filters'),
+                  ),
+              ],
+              if (refreshing)
+                const FeedSkeleton()
+              else
+                for (final errand in list) ...[
+                  ErrandCard(store: s, errand: errand),
+                  const SizedBox(height: 12),
+                ],
+              const SizedBox(height: 16),
+            ],
           ),
-          if (hasFilters)
-            TextButton(
-              key: const ValueKey('clear-feed-filters'),
-              onPressed: clearFilters,
-              child: const Text('Clear filters'),
-            ),
-        ],
-        if (refreshing)
-          const FeedSkeleton()
-        else
-          for (final errand in list) ...[
-            ErrandCard(store: s, errand: errand),
-            const SizedBox(height: 12),
-          ],
-        const SizedBox(height: 16),
+        ),
       ],
     );
   }
 }
 
 class MyErrands extends StatefulWidget {
-  const MyErrands({super.key, required this.store, this.onFind, this.onPost});
+  const MyErrands({super.key, required this.store, this.onFind});
   final ErrandStore store;
-  final VoidCallback? onFind, onPost;
+  final VoidCallback? onFind;
   @override
   State<MyErrands> createState() => _MyErrandsState();
 }
@@ -602,70 +637,87 @@ class _MyErrandsState extends State<MyErrands> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const PageTitle('My Errands', ''),
-        if (!runner && widget.onPost != null) ...[
-          FilledButton.icon(
-            key: const ValueKey('my-errands-post'),
-            onPressed: widget.onPost,
-            icon: const Icon(Icons.add, size: 20),
-            label: const Text('Post an errand'),
-          ),
-          const SizedBox(height: 16),
-        ],
         ErrandStatusFilter(
           store: s,
           selected: tab,
           onSelected: (status) => setState(() => tab = status),
         ),
-        const SizedBox(height: 16),
-        if (list.isEmpty) ...[
-          PageEmptyState(
-            !runner && tab == 'Posted'
-                ? 'No posted errands yet'
-                : 'No ${tab.toLowerCase()} ${runner ? 'jobs' : 'errands'}',
-            '',
-            compact: true,
-          ),
-          if (runner && tab == 'Active Jobs' && widget.onFind != null) ...[
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: widget.onFind,
-              icon: const Icon(Icons.search),
-              label: const Text('Find an Errand'),
-            ),
-          ],
-        ],
-        for (final errand in list.take(10)) ...[
-          CompactErrandCard(
-            store: s,
-            errand: errand,
-            runner: runner,
-            status: roleStage(errand, runner),
-          ),
-          const SizedBox(height: 12),
-        ],
-        if (list.length > 10)
-          TextButton(
-            onPressed: () {
-              final stage = tab;
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => ActivityListPage<Errand>(
-                    title: stage,
-                    listenable: s,
-                    items: () => filteredErrands(s, stage),
-                    itemBuilder: (_, errand) => CompactErrandCard(
-                      store: s,
-                      errand: errand,
-                      runner: s.runnerMode,
-                      status: roleStage(errand, s.runnerMode),
-                    ),
+        const SizedBox(height: 12),
+        Entrance(
+          key: ValueKey(tab),
+          duration: AppSize.motion,
+          offset: 5,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (list.isEmpty) ...[
+                SizedBox(
+                  height: (MediaQuery.sizeOf(context).height * .13).clamp(
+                    12.0,
+                    116.0,
                   ),
                 ),
-              );
-            },
-            child: Text('View all (${list.length})'),
+                PageEmptyState(
+                  runner && tab == 'Active Jobs'
+                      ? 'No active jobs yet'
+                      : !runner && tab == 'Posted'
+                      ? 'No posted errands yet'
+                      : 'No ${tab.toLowerCase()} ${runner ? 'jobs' : 'errands'}',
+                  runner && tab == 'Active Jobs'
+                      ? 'Accepted errands will appear here.'
+                      : runner
+                      ? 'Jobs in this status will appear here.'
+                      : 'Your requests will appear here as their status changes.',
+                  compact: true,
+                ),
+                if (runner &&
+                    tab == 'Active Jobs' &&
+                    widget.onFind != null) ...[
+                  const SizedBox(height: 12),
+                  Align(
+                    child: FilledButton.icon(
+                      onPressed: widget.onFind,
+                      icon: const Icon(Icons.search),
+                      label: const Text('Find an Errand'),
+                    ),
+                  ),
+                ],
+              ],
+              for (final errand in list.take(10)) ...[
+                CompactErrandCard(
+                  store: s,
+                  errand: errand,
+                  runner: runner,
+                  status: roleStage(errand, runner),
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (list.length > 10)
+                TextButton(
+                  onPressed: () {
+                    final stage = tab;
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ActivityListPage<Errand>(
+                          title: stage,
+                          listenable: s,
+                          items: () => filteredErrands(s, stage),
+                          itemBuilder: (_, errand) => CompactErrandCard(
+                            store: s,
+                            errand: errand,
+                            runner: s.runnerMode,
+                            status: roleStage(errand, s.runnerMode),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                  child: Text('View all (${list.length})'),
+                ),
+              const SizedBox(height: 20),
+            ],
           ),
-        const SizedBox(height: 20),
+        ),
       ],
     );
   }

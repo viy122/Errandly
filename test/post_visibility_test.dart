@@ -46,7 +46,7 @@ void main() {
         await tester.enterText(field, value);
       }
 
-      await press(find.byKey(const ValueKey('home-post')));
+      await press(find.byKey(const ValueKey('nav-2')));
       await enter('Errand title', 'New request for a runner');
       await enter('Description', 'Deliver a sealed envelope.');
       await enter('Pickup address', 'Public pickup place');

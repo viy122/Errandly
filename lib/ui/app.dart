@@ -351,6 +351,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                   const SizedBox(height: 22),
                   if (!s.runnerMode)
                     FilledButton.icon(
+                      key: const ValueKey("nav-2"),
                       onPressed: postRequest,
                       icon: const Icon(Icons.add, size: 19),
                       label: const Text('Post an errand'),
@@ -471,7 +472,6 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             )
           : RequesterDashboard(
               store: s,
-              onPost: postRequest,
               onRequests: () => navigate(1),
               onWallet: () => navigate(3),
               onMessages: () => navigate(5),
@@ -480,7 +480,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
               onTrack: (errand) => openDetails(context, s, errand),
               onModeChanged: switchMode,
             ),
-    1 => MyErrands(store: s, onFind: () => navigate(0), onPost: postRequest),
+    1 => MyErrands(store: s, onFind: () => navigate(0)),
     2 => PostForm(
       key: ValueKey('post-${s.currentId}'),
       store: s,
@@ -663,6 +663,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                               thickness: 4,
                               radius: const Radius.circular(8),
                               child: SingleChildScrollView(
+                                keyboardDismissBehavior:
+                                    ScrollViewKeyboardDismissBehavior.onDrag,
                                 controller: scroll,
                                 padding: EdgeInsets.all(
                                   styledPage
@@ -676,33 +678,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                                     constraints: const BoxConstraints(
                                       maxWidth: 1240,
                                     ),
-                                    child: AnimatedSwitcher(
-                                      transitionBuilder: (child, animation) =>
-                                          FadeTransition(
-                                            opacity: animation,
-                                            child: SlideTransition(
-                                              position:
-                                                  Tween<Offset>(
-                                                    begin:
-                                                        MediaQuery.disableAnimationsOf(
-                                                          context,
-                                                        )
-                                                        ? Offset.zero
-                                                        : const Offset(0, .012),
-                                                    end: Offset.zero,
-                                                  ).animate(
-                                                    CurvedAnimation(
-                                                      parent: animation,
-                                                      curve:
-                                                          Curves.easeOutCubic,
-                                                    ),
-                                                  ),
-                                              child: child,
-                                            ),
-                                          ),
-                                      duration: const Duration(
-                                        milliseconds: 220,
-                                      ),
+                                    child: _RoleIndicatorMotion(
+                                      runner: s.runnerMode,
                                       child: KeyedSubtree(
                                         key: ValueKey((
                                           s.currentId,
@@ -735,5 +712,22 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         ),
       );
     },
+  );
+}
+
+/// Only animate the role indicator. Tab content swaps in a single frame.
+class _RoleIndicatorMotion extends StatelessWidget {
+  const _RoleIndicatorMotion({required this.runner, required this.child});
+  final bool runner;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(end: runner ? 1 : 0),
+    duration: AppMotion.duration(context, 260),
+    curve: AppMotion.curve,
+    builder: (context, value, body) =>
+        RolePosition(position: value, child: body!),
+    child: child,
   );
 }

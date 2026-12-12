@@ -82,6 +82,7 @@ class TransactionReceipt extends StatelessWidget {
                     const SizedBox(height: 10),
                     Text(
                       amount,
+                      key: const ValueKey('receipt-amount'),
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 34,

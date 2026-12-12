@@ -52,7 +52,7 @@ Widget filterApp(ErrandStore store, double scale) => MaterialApp(
         padding: const EdgeInsets.all(16),
         child: ListenableBuilder(
           listenable: store,
-          builder: (_, _) => MyErrands(store: store, onPost: () {}),
+          builder: (_, _) => MyErrands(store: store),
         ),
       ),
     ),
@@ -84,14 +84,7 @@ void main() {
         final triggerRect = tester.getRect(trigger);
         expect(triggerRect.width, width - 32);
         expect(triggerRect.height, greaterThanOrEqualTo(48));
-        expect(
-          triggerRect.top,
-          greaterThan(
-            tester
-                .getBottomRight(find.byKey(const ValueKey('my-errands-post')))
-                .dy,
-          ),
-        );
+        expect(find.text('Post an errand'), findsNothing);
         expect(find.byType(ChoiceChip), findsNothing);
         expect(find.byIcon(Icons.expand_more), findsOneWidget);
         var selected = 'Posted';
@@ -222,7 +215,6 @@ void main() {
     addTearDown(store.dispose);
     await tester.pumpWidget(filterApp(store, 1));
     await tester.pumpAndSettle();
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../models/entities.dart';
+import 'mascot_splash.dart' show mascotAsset;
 import 'surface_motion.dart';
 import 'design_tokens.dart';
 import 'design_components.dart';
@@ -51,18 +52,18 @@ Future<T?> sheet<T>(
     return showModalBottomSheet<T>(
       context: context,
       isScrollControlled: true,
+      sheetAnimationStyle: AppMotion.sheet(context),
+      barrierColor: const Color(0x55102B22),
       useSafeArea: true,
       showDragHandle: showDragHandle,
       backgroundColor: backgroundColor,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppSize.radius),
-        ),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       builder: (context) {
         final keyboard = MediaQuery.viewInsetsOf(context).bottom;
         return AnimatedPadding(
-          duration: const Duration(milliseconds: 180),
+          duration: AppMotion.duration(context, 180),
           curve: Curves.easeOut,
           padding: EdgeInsets.only(bottom: keyboard),
           child: SafeArea(
@@ -81,6 +82,8 @@ Future<T?> sheet<T>(
   }
   return showDialog<T>(
     context: context,
+    barrierColor: const Color(0x55102B22),
+    animationStyle: AppMotion.sheet(context),
     builder: (context) => Dialog(
       insetPadding: const EdgeInsets.all(16),
       child: ConstrainedBox(
@@ -108,10 +111,7 @@ class Brand extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8),
               )
             : null,
-        child: Image.asset(
-          'assets/brand/errandly-symbol.png',
-          excludeFromSemantics: true,
-        ),
+        child: Image.asset(mascotAsset, excludeFromSemantics: true),
       ),
       const SizedBox(height: 2),
       Text(
@@ -324,17 +324,15 @@ bool validateAndReveal(GlobalKey<FormState> form) {
   return false;
 }
 
-void revealAfterLayout(BuildContext context) {
+void revealAfterLayout(BuildContext context, {double alignment = .10}) {
   WidgetsBinding.instance.addPostFrameCallback((_) {
     if (!context.mounted) return;
     unawaited(
       Scrollable.ensureVisible(
         context,
-        alignment: .10,
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 240),
-        curve: Curves.easeOutCubic,
+        alignment: alignment,
+        duration: AppMotion.duration(context, 240),
+        curve: AppMotion.curve,
       ),
     );
   });
@@ -347,6 +345,9 @@ Widget field(
   bool password = false,
   TextInputType? type,
   String? hint,
+  String? prefix,
+  String? suffix,
+  Widget? trailing,
   String? Function(String?)? validator,
   ValueChanged<String>? onChanged,
 }) {
@@ -355,7 +356,7 @@ Widget field(
       (String? v) =>
           v == null || v.trim().isEmpty ? 'Please enter $label' : null;
   return Padding(
-    padding: const EdgeInsets.only(bottom: 12),
+    padding: EdgeInsets.only(bottom: trailing == null ? 14 : 0),
     child: password
         ? _PasswordInput(
             label: label,
@@ -365,11 +366,25 @@ Widget field(
           )
         : TextFormField(
             controller: controller,
+            minLines: lines > 1 ? 2 : 1,
             maxLines: lines,
             keyboardType: type,
             onChanged: onChanged,
             validator: check,
-            decoration: InputDecoration(labelText: label, hintText: hint),
+            decoration: InputDecoration(
+              labelText: label,
+              hintText: hint,
+              alignLabelWithHint: true,
+              floatingLabelBehavior: FloatingLabelBehavior.always,
+              prefixText: prefix,
+              suffixText: suffix,
+              suffixIcon: trailing,
+              floatingLabelStyle: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: teal,
+              ),
+            ),
           ),
   );
 }
@@ -421,7 +436,7 @@ Widget select(
   ValueChanged<String?>? changed, {
   Key? key,
 }) => Padding(
-  padding: const EdgeInsets.only(bottom: 12),
+  padding: const EdgeInsets.only(bottom: 14),
   child: DropdownButtonFormField<String>(
     key: key,
     initialValue: value,
@@ -435,7 +450,17 @@ Widget select(
         )
         .toList(),
     onChanged: changed,
-    decoration: InputDecoration(labelText: label),
+    borderRadius: BorderRadius.circular(14),
+    icon: const Icon(Icons.expand_more_rounded),
+    decoration: InputDecoration(
+      labelText: label,
+      floatingLabelBehavior: FloatingLabelBehavior.always,
+      floatingLabelStyle: const TextStyle(
+        fontSize: 16,
+        color: teal,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
   ),
 );
 Widget infoRow(String label, String value, {bool strong = false}) => Padding(
@@ -443,15 +468,27 @@ Widget infoRow(String label, String value, {bool strong = false}) => Padding(
   child: Row(
     children: [
       Expanded(
-        child: Text(label, style: const TextStyle(color: muted, fontSize: 13)),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: strong ? ink : muted,
+            fontSize: 13,
+            fontWeight: strong ? FontWeight.w600 : FontWeight.w400,
+          ),
+        ),
       ),
-      Flexible(
+      const SizedBox(width: 12),
+      Expanded(
         child: Text(
           value,
           textAlign: TextAlign.right,
           style: TextStyle(
-            fontWeight: strong ? FontWeight.w800 : FontWeight.w600,
-            color: strong ? teal : ink,
+            fontSize: strong ? 16 : 14,
+            fontFeatures: const [FontFeature.tabularFigures()],
+            fontWeight: strong ? FontWeight.w600 : FontWeight.w500,
+            color: strong
+                ? (value.startsWith('₱') ? AppColors.ochre : teal)
+                : ink,
           ),
         ),
       ),
@@ -463,11 +500,10 @@ Widget note(
   IconData icon = Icons.shield_outlined,
   Color backgroundColor = pale,
 }) => Container(
-  padding: const EdgeInsets.all(14),
+  padding: const EdgeInsets.all(12),
   decoration: BoxDecoration(
     color: backgroundColor,
     borderRadius: BorderRadius.circular(10),
-    border: Border.all(color: teal.withValues(alpha: .22)),
   ),
   child: Row(
     crossAxisAlignment: CrossAxisAlignment.start,

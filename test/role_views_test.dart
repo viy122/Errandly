@@ -90,7 +90,7 @@ void main() {
       expect(find.text('Accept errand'), findsNothing);
       expect(s.currentId, 'ben');
       expect(s.wallet.available, balance);
-      final postButton = find.byKey(const ValueKey('home-post'));
+      final postButton = find.byKey(const ValueKey('nav-2'));
       await tester.ensureVisible(postButton);
       await tester.pumpAndSettle();
       await tester.tap(postButton);
@@ -99,6 +99,8 @@ void main() {
       s.setMode(true);
       await tester.pumpAndSettle();
       expect(find.byType(Marketplace), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const ValueKey('nav-1')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('nav-1')));
       await tester.pumpAndSettle();
       expect(find.byType(CompactErrandCard), findsOneWidget);

@@ -5,38 +5,48 @@ import 'package:flutter/material.dart';
 import '../models/entities.dart';
 import '../state/errand_store.dart';
 import 'details.dart';
+import 'components.dart' show categoryIcon;
 import 'requester_home.dart';
 import 'theme.dart';
 import 'design_components.dart';
 import 'design_tokens.dart';
 
-class StatusPill extends AppStatusBadge {
+class StatusPill extends StageBadge {
   const StatusPill(super.label, {super.key, super.icon});
 }
 
 class PageFilterRow extends StatelessWidget {
-  const PageFilterRow({super.key, required this.children});
+  const PageFilterRow({
+    super.key,
+    required this.children,
+    this.distribute = false,
+  });
+  final bool distribute;
   final List<Widget> children;
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) => SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.only(right: 24),
-      child: Row(
-        children: [
-          for (final child in children)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: math.max(120, box.maxWidth - 24),
-                ),
-                child: child,
-              ),
+    builder: (context, box) =>
+        distribute &&
+            box.maxWidth >= MediaQuery.textScalerOf(context).scale(310)
+        ? Row(children: [for (final child in children) Expanded(child: child)])
+        : SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.only(right: 24),
+            child: Row(
+              children: [
+                for (final child in children)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: math.max(120, box.maxWidth - 24),
+                      ),
+                      child: child,
+                    ),
+                  ),
+              ],
             ),
-        ],
-      ),
-    ),
+          ),
   );
 }
 
@@ -77,19 +87,32 @@ class CompactErrandCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            e.title,
-            style: const TextStyle(
-              fontSize: 17,
-              height: 1.35,
-              fontWeight: FontWeight.w600,
-              color: homeInk,
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CategoryMark(categoryIcon(e.category)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        Text(e.category, style: AppText.caption),
+                        Text(
+                          MaterialLocalizations.of(context)
+                              .formatShortDate(e.postedAt.toLocal()),
+                          style: AppText.caption,
+                        ),
+                      ],
+                    ),
+                    Text(e.title, style: AppText.section),
+                  ],
+                ),
+              ),
+            ],
           ),
-          if (!runner || e.terminal) ...[
-            const SizedBox(height: 8),
-            Align(alignment: Alignment.centerLeft, child: StatusPill(status)),
-          ],
           if (person != null) ...[
             const SizedBox(height: 8),
             Text(
@@ -121,23 +144,36 @@ class CompactErrandCard extends StatelessWidget {
               ),
             ),
           ],
-          if (runner && !e.terminal) ...[
-            const SizedBox(height: 4),
-            Text(
-              status,
-              style: const TextStyle(fontSize: 11, color: homeMuted),
-            ),
-          ],
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: () => openDetails(context, store, e),
-            icon: Icon(
-              e.terminal
-                  ? Icons.article_outlined
-                  : Icons.location_searching_outlined,
-              size: 18,
-            ),
-            label: Text(action),
+          const SizedBox(height: 10),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              StatusPill(e.status == ErrandStatus.expired ? 'Expired' : status),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide.none,
+                  foregroundColor: homeGreen,
+                  backgroundColor: homeSage,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  textStyle: const TextStyle(
+                    fontFamily: AppText.font,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                onPressed: () => openDetails(context, store, e),
+                icon: Icon(
+                  e.terminal
+                      ? Icons.article_outlined
+                      : Icons.location_searching_outlined,
+                  size: 18,
+                ),
+                label: Text(action),
+              ),
+            ],
           ),
         ],
       ),
@@ -153,8 +189,10 @@ class ActivityListPage<T> extends StatefulWidget {
     required this.listenable,
     required this.items,
     required this.itemBuilder,
+    this.rowGap = 12,
     this.filters,
   });
+  final double rowGap;
   final String title;
   final Listenable listenable;
   final List<T> Function() items;
@@ -217,7 +255,7 @@ class _ActivityListPageState<T> extends State<ActivityListPage<T>> {
                           padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
                           itemCount: items.isEmpty ? 1 : items.length,
                           separatorBuilder: (_, _) =>
-                              const SizedBox(height: 12),
+                              SizedBox(height: widget.rowGap),
                           itemBuilder: (context, index) => items.isEmpty
                               ? const PageEmptyState(
                                   'Nothing here yet',

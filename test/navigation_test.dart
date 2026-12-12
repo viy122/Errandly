@@ -101,7 +101,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('nav-1')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('my-errands-post')));
+      await tester.tap(find.byKey(const ValueKey('nav-2')));
       await tester.pumpAndSettle();
       expect(find.byType(PostForm), findsOneWidget);
       await tester.tap(find.byTooltip('Back to My Errands'));

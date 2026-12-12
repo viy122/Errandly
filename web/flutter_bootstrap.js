@@ -12,5 +12,7 @@ for (const build of _flutter.buildConfig.builds) {
   }
 }
 _flutter.loader.load({
+  // Keep local rehearsals independent of the CanvasKit CDN.
+  ...(localPreview ? {config: {canvasKitBaseUrl: new URL('canvaskit/', document.baseURI).href}} : {}),
   serviceWorkerSettings: {serviceWorkerVersion: workerVersion}
 });

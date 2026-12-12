@@ -8,6 +8,7 @@ import 'details.dart';
 import 'layout_widgets.dart';
 import 'requester_home.dart';
 import 'design_tokens.dart';
+import 'design_components.dart';
 
 String roleStage(Errand errand, bool runner) => switch (errand.status) {
   ErrandStatus.posted => 'Posted',
@@ -18,57 +19,99 @@ String roleStage(Errand errand, bool runner) => switch (errand.status) {
   ErrandStatus.cancelled || ErrandStatus.expired => 'Cancelled',
 };
 
+/// Keep the selection in motion while the two dashboard bodies crossfade.
+class RolePosition extends InheritedWidget {
+  const RolePosition({required this.position, required super.child, super.key});
+  final double position;
+  @override
+  bool updateShouldNotify(RolePosition oldWidget) =>
+      position != oldWidget.position;
+}
+
 class RoleModeSwitch extends StatelessWidget {
   const RoleModeSwitch({super.key, required this.store, this.onChanged});
   final ErrandStore store;
   final ValueChanged<bool>? onChanged;
-
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: store,
-    builder: (context, _) => Align(
-      alignment: Alignment.centerLeft,
-      child: SizedBox(
-        width: AppSize.onboardingWidth,
-        child: SegmentedButton<bool>(
-          key: const ValueKey('dashboard-mode-switch'),
-          expandedInsets: EdgeInsets.zero,
-          showSelectedIcon: false,
-          segments: const [
-            ButtonSegment(
-              value: false,
-              icon: Icon(Icons.shopping_bag_outlined),
-              label: Text('Requester', key: ValueKey('mode-requester')),
+    builder: (context, _) {
+      final position =
+          context
+              .dependOnInheritedWidgetOfExactType<RolePosition>()
+              ?.position ??
+          (store.runnerMode ? 1.0 : 0.0);
+      final enabled =
+          !store.busy && store.currentId != null && store.user.verified;
+      return DecoratedBox(
+        key: const ValueKey('dashboard-mode-switch'),
+        decoration: BoxDecoration(
+          color: AppColors.sage,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: Padding(
+                padding: const EdgeInsets.all(3),
+                child: FractionallySizedBox(
+                  widthFactor: .5,
+                  alignment: AlignmentDirectional(position * 2 - 1, 0),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                  ),
+                ),
+              ),
             ),
-            ButtonSegment(
-              value: true,
-              icon: Icon(Icons.directions_run),
-              label: Text('Runner', key: ValueKey('mode-runner')),
+            Row(
+              children: [
+                for (final runner in [false, true])
+                  Expanded(
+                    child: Semantics(
+                      selected: runner == store.runnerMode,
+                      child: TextButton.icon(
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 10,
+                          ),
+                          foregroundColor: runner == (position >= .5)
+                              ? Colors.white
+                              : AppColors.ink,
+                          animationDuration: Duration.zero,
+                        ),
+                        onPressed: !enabled
+                            ? null
+                            : () {
+                                if (store.runnerMode != runner) {
+                                  (onChanged ?? store.setMode)(runner);
+                                }
+                              },
+                        icon: Icon(
+                          runner
+                              ? Icons.directions_run_rounded
+                              : Icons.shopping_bag_outlined,
+                          size: 18,
+                        ),
+                        label: Text(
+                          runner ? 'Runner' : 'Requester',
+                          key: ValueKey(
+                            runner ? 'mode-runner' : 'mode-requester',
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ],
-          selected: {store.runnerMode},
-          onSelectionChanged:
-              store.busy || store.currentId == null || !store.user.verified
-              ? null
-              : (values) => (onChanged ?? store.setMode)(values.single),
-          style: ButtonStyle(
-            minimumSize: const WidgetStatePropertyAll(
-              Size(0, AppSize.touchTarget),
-            ),
-            backgroundColor: WidgetStateProperty.resolveWith(
-              (states) => states.contains(WidgetState.selected)
-                  ? AppColors.primary
-                  : AppColors.surface,
-            ),
-            foregroundColor: WidgetStateProperty.resolveWith(
-              (states) => states.contains(WidgetState.selected)
-                  ? Colors.white
-                  : AppColors.ink,
-            ),
-          ),
         ),
-      ),
-    ),
+      );
+    },
   );
 }
 
@@ -238,7 +281,6 @@ class RequesterDashboard extends StatelessWidget {
   const RequesterDashboard({
     super.key,
     required this.store,
-    required this.onPost,
     required this.onRequests,
     required this.onWallet,
     required this.onMessages,
@@ -248,7 +290,7 @@ class RequesterDashboard extends StatelessWidget {
   });
   final ErrandStore store;
   final ValueChanged<bool>? onModeChanged;
-  final VoidCallback onPost, onRequests, onWallet, onMessages, onNotifications;
+  final VoidCallback onRequests, onWallet, onMessages, onNotifications;
   final ValueChanged<Errand> onTrack;
 
   @override
@@ -275,13 +317,6 @@ class RequesterDashboard extends StatelessWidget {
               onTap: onWallet,
             ),
             const SizedBox(height: 16),
-            FilledButton.icon(
-              key: const ValueKey('home-post'),
-              onPressed: onPost,
-              icon: const Icon(Icons.add, size: 20),
-              label: const Text('Post an errand'),
-            ),
-            const SizedBox(height: 20),
             Row(
               children: [
                 const Expanded(
@@ -294,19 +329,20 @@ class RequesterDashboard extends StatelessWidget {
                     ),
                   ),
                 ),
-                TextButton(
+                TextButton.icon(
                   onPressed: onRequests,
-                  child: const Text('View all'),
+                  iconAlignment: IconAlignment.end,
+                  icon: const Icon(Icons.chevron_right_rounded, size: 18),
+                  label: const Text('View all'),
                 ),
               ],
             ),
             const SizedBox(height: 12),
             if (active.isEmpty)
-              const HomeSurface(
-                child: Text(
-                  'No active requests yet. Post an errand to get started.',
-                  style: TextStyle(color: homeMuted),
-                ),
+              const AppEmptyState(
+                'No active requests yet',
+                'Your posted errands and their progress will appear here.',
+                icon: Icons.assignment_outlined,
               ),
             for (final e in active) ...[
               RequesterHomeCard(

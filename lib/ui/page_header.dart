@@ -31,16 +31,15 @@ class SectionPageHeader extends StatelessWidget {
   final IconData? actionIcon;
   @override
   Widget build(BuildContext context) {
-    final compactActions =
-        usePageTheme && MediaQuery.textScalerOf(context).scale(20) > 28;
+    final compactActions = MediaQuery.textScalerOf(context).scale(20) > 28;
     final foreground = usePageTheme ? AppColors.ink : forest;
     return Container(
       key: const ValueKey('section-page-header'),
-      height: usePageTheme ? null : 66,
-      constraints: const BoxConstraints(minHeight: 66),
+
+      constraints: const BoxConstraints(minHeight: 58),
       padding: EdgeInsets.symmetric(
         horizontal: compactActions ? 8 : 12,
-        vertical: usePageTheme ? 8 : 0,
+        vertical: 4,
       ),
       decoration: BoxDecoration(
         color: usePageTheme ? AppColors.background : canvas,
@@ -64,14 +63,12 @@ class SectionPageHeader extends StatelessWidget {
               header: true,
               child: Text(
                 title,
-                maxLines: usePageTheme ? null : 1,
-                overflow: usePageTheme
-                    ? TextOverflow.visible
-                    : TextOverflow.ellipsis,
+                maxLines: null,
+
                 style: TextStyle(
-                  fontSize: usePageTheme ? 18 : 20,
+                  fontSize: MediaQuery.sizeOf(context).height < 450 ? 16 : 19,
                   letterSpacing: -.4,
-                  fontWeight: usePageTheme ? FontWeight.w600 : FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),

@@ -151,7 +151,7 @@ void main() {
       store.errands.clear();
       await tester.pumpWidget(ErrandlyApp(store: store));
       await tester.pumpAndSettle();
-      await tapVisible(tester, find.byKey(const ValueKey('home-post')));
+      await tapVisible(tester, find.byKey(const ValueKey('nav-2')));
       for (final entry in {
         'Errand title': 'My new request',
         'Description': 'Bring a sealed envelope.',

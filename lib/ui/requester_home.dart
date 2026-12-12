@@ -4,6 +4,8 @@ import '../models/entities.dart';
 import '../state/errand_store.dart';
 import 'mascot_splash.dart';
 import 'design_tokens.dart';
+import 'wallet_surface.dart';
+import 'components.dart' show categoryIcon;
 import 'design_components.dart';
 
 const homeGreen = AppColors.primary;
@@ -30,8 +32,8 @@ class RequesterHomeHeader extends StatelessWidget {
         children: [
           Image.asset(
             mascotAsset,
-            width: 72,
-            height: 72,
+            width: 50,
+            height: 50,
             fit: BoxFit.contain,
             semanticLabel: 'Errandly',
           ),
@@ -55,9 +57,9 @@ class RequesterHomeHeader extends StatelessWidget {
           ),
         ],
       ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 8),
       Text('Hi, ${store.user.firstName}', style: AppText.heading),
-      const SizedBox(height: 6),
+      const SizedBox(height: 3),
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -93,47 +95,10 @@ class RequesterWalletCard extends StatelessWidget {
   final double balance;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => HomeSurface(
+  Widget build(BuildContext context) => BalanceBanner(
     key: const ValueKey('home-wallet'),
+    value: '${money(balance)} CY',
     onTap: onTap,
-    child: Row(
-      children: [
-        Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: homeSage,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: const Icon(
-            Icons.account_balance_wallet_outlined,
-            color: homeInk,
-          ),
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Wallet balance',
-                style: TextStyle(fontSize: 13, color: homeInk),
-              ),
-              Text(
-                '${money(balance)} CY',
-                style: const TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w600,
-                  color: homeInk,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 8),
-        const Icon(Icons.chevron_right, color: homeGreen),
-      ],
-    ),
   );
 }
 
@@ -181,22 +146,7 @@ class RequesterHomeCard extends StatelessWidget {
       ErrandStatus.cancelled => 'Cancelled',
       ErrandStatus.expired => 'Expired',
     };
-    final badge = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: homeSage,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Text(
-        status,
-        textAlign: TextAlign.center,
-        style: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w500,
-          color: homeInk,
-        ),
-      ),
-    );
+    final badge = StageBadge(status);
     final title = Text(
       e.title,
       style: const TextStyle(
@@ -211,27 +161,17 @@ class RequesterHomeCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          LayoutBuilder(
-            builder: (context, box) =>
-                MediaQuery.textScalerOf(context).scale(17) > 23
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [title, const SizedBox(height: 8), badge],
-                  )
-                : Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: title),
-                      const SizedBox(width: 8),
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: box.maxWidth * .38,
-                        ),
-                        child: badge,
-                      ),
-                    ],
-                  ),
+          Row(
+            children: [
+              CategoryMark(categoryIcon(e.category)),
+              const SizedBox(width: 10),
+              Expanded(child: Text(e.category, style: AppText.caption)),
+              const SizedBox(width: 6),
+              Flexible(child: badge),
+            ],
           ),
+          const SizedBox(height: 10),
+          title,
           const SizedBox(height: 6),
           Text(
             runner == null ? 'Waiting for a runner' : 'Runner: ${runner.name}',

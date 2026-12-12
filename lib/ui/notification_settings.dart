@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../state/errand_store.dart';
 import 'components.dart';
+import 'design_tokens.dart';
 import 'onboarding.dart';
 import 'notification_tone.dart';
 
@@ -11,7 +12,8 @@ void openNotificationSettings(BuildContext context, ErrandStore store) =>
     sheet(context, NotificationSettings(store: store));
 
 class NotificationSettings extends StatefulWidget {
-  const NotificationSettings({super.key, required this.store});
+  const NotificationSettings({super.key, required this.store, this.onClose});
+  final VoidCallback? onClose;
   final ErrandStore store;
   @override
   State<NotificationSettings> createState() => _NotificationSettingsState();
@@ -52,17 +54,24 @@ class _NotificationSettingsState extends State<NotificationSettings> {
           children: [
             Row(
               children: [
+                if (widget.onClose != null)
+                  IconButton(
+                    tooltip: 'Close settings',
+                    onPressed: widget.onClose,
+                    icon: const Icon(Icons.arrow_back_rounded),
+                  ),
                 const Expanded(
                   child: Text(
                     'Notification settings',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Close settings',
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close),
-                ),
+                if (widget.onClose == null)
+                  IconButton(
+                    tooltip: 'Close settings',
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close),
+                  ),
               ],
             ),
             const SizedBox(height: 5),
@@ -70,83 +79,66 @@ class _NotificationSettingsState extends State<NotificationSettings> {
               'For ${widget.store.user.firstName} on this device.',
               style: const TextStyle(color: muted, fontSize: 12),
             ),
-            const SizedBox(height: 18),
-            Panel(
-              padding: 4,
-              color: canvas,
-              child: Column(
-                children: [
-                  for (final setting in [
-                    (
-                      'Errands',
-                      'Errand updates',
-                      'Acceptance, progress, and confirmation.',
-                      Icons.route_outlined,
-                      prefs.errands,
-                    ),
-                    (
-                      'Messages',
-                      'Chat messages',
-                      'Private inquiries and job conversations.',
-                      Icons.chat_bubble_outline,
-                      prefs.messages,
-                    ),
-                    (
-                      'Wallet',
-                      'Wallet activity',
-                      'Funding, earnings, refunds, and cash-outs.',
-                      Icons.account_balance_wallet_outlined,
-                      prefs.wallet,
-                    ),
-                  ])
-                    SwitchListTile(
-                      key: ValueKey('notification-${setting.$1}'),
-                      secondary: Icon(setting.$4, color: teal),
-                      title: Text(
-                        setting.$2,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      subtitle: Text(
-                        setting.$3,
-                        style: const TextStyle(fontSize: 11, color: muted),
-                      ),
-                      value: setting.$5,
-                      onChanged: saving
-                          ? null
-                          : (value) => change(setting.$1, value),
-                    ),
-                ],
+            const SizedBox(height: 12),
+            for (final setting in [
+              (
+                'Errands',
+                'Errand updates',
+                'Acceptance, progress, and confirmation.',
+                Icons.route_outlined,
+                prefs.errands,
               ),
-            ),
-            const SizedBox(height: 14),
-            Panel(
-              padding: 4,
-              color: canvas,
-              child: SwitchListTile(
-                key: const ValueKey('notification-Sound'),
-                secondary: const Icon(Icons.volume_up_outlined, color: teal),
-                title: const Text(
-                  'Notification sound',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-                ),
-                subtitle: const Text(
-                  'Play a short Errandly chime.',
-                  style: TextStyle(fontSize: 11, color: muted),
-                ),
-                value: prefs.sound,
-                onChanged: saving ? null : (value) => change('Sound', value),
+              (
+                'Messages',
+                'Chat messages',
+                'Private inquiries and job conversations.',
+                Icons.chat_bubble_outline,
+                prefs.messages,
               ),
-            ),
-            const SizedBox(height: 16),
+              (
+                'Wallet',
+                'Wallet activity',
+                'Funding, earnings, refunds, and cash-outs.',
+                Icons.account_balance_wallet_outlined,
+                prefs.wallet,
+              ),
+              (
+                'Sound',
+                'Notification sound',
+                'Play a short Errandly chime.',
+                Icons.volume_up_outlined,
+                prefs.sound,
+              ),
+            ]) ...[
+              SwitchListTile(
+                key: ValueKey('notification-${setting.$1}'),
+                contentPadding: EdgeInsets.zero,
+                secondary: Icon(setting.$4, size: 21, color: teal),
+                title: Text(
+                  setting.$2,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                subtitle: Text(setting.$3, style: AppText.caption),
+                value: setting.$5,
+                onChanged: saving ? null : (value) => change(setting.$1, value),
+              ),
+              const Divider(height: 1, indent: 40),
+            ],
+            const SizedBox(height: 12),
             const Text(
               'These settings control badges and alerts while Errandly is open. Your notification history stays available. Background push notifications are not connected yet.',
-              style: TextStyle(fontSize: 11, color: muted, height: 1.5),
+              style: TextStyle(fontSize: 12, color: muted, height: 1.5),
             ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                backgroundColor: pale,
+                foregroundColor: teal,
+                side: BorderSide.none,
+              ),
               onPressed: () {
                 final enabled = prefs.errands || prefs.messages || prefs.wallet;
                 toast(

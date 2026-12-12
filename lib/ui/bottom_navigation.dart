@@ -12,6 +12,7 @@ const _labelStyle = TextStyle(
   inherit: false,
   fontFamily: 'Poppins',
   fontSize: 10,
+  letterSpacing: -.2,
   height: 1.2,
   fontWeight: FontWeight.w600,
 );
@@ -46,8 +47,10 @@ class ErrandlyBottomNavigation extends StatelessWidget {
     ];
     // Reserve the raised button's full bounds in the Scaffold layout, rather
     // than painting outside the bar where it could overlap content or miss taps.
-    final barTop = runnerMode ? 0.0 : 22.0;
-    final labelTop = barTop + 46;
+    final barTop = runnerMode
+        ? 0.0
+        : (MediaQuery.sizeOf(context).height < 450 ? 8.0 : 16.0);
+    final labelTop = MediaQuery.sizeOf(context).height < 450 ? 46.0 : 62.0;
     return Stack(
       children: [
         Positioned.fill(
@@ -56,7 +59,13 @@ class ErrandlyBottomNavigation extends StatelessWidget {
             key: ValueKey('navigation-bar-surface'),
             decoration: BoxDecoration(
               color: Colors.white,
-              border: Border(top: BorderSide(color: AppColors.border)),
+              boxShadow: [
+                BoxShadow(
+                  color: Color(0x0F18362C),
+                  blurRadius: 12,
+                  offset: Offset(0, -3),
+                ),
+              ],
             ),
           ),
         ),
@@ -66,17 +75,17 @@ class ErrandlyBottomNavigation extends StatelessWidget {
             builder: (context, box) {
               final itemWidth = box.maxWidth / targets.length;
               var labelHeight = 12.0;
-              for (final label in labels) {
+              for (final label in {...labels, 'Find Errands', 'Messages'}) {
                 final painter = TextPainter(
                   text: TextSpan(text: label, style: _labelStyle),
                   textDirection: Directionality.of(context),
                   textScaler: MediaQuery.textScalerOf(context),
-                )..layout(maxWidth: math.max(1, itemWidth - 8));
+                )..layout(maxWidth: math.max(1, itemWidth - 12));
                 labelHeight = math.max(labelHeight, painter.height);
                 painter.dispose();
               }
               return SizedBox(
-                height: labelTop + labelHeight + 12,
+                height: labelTop + labelHeight + 9,
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -131,9 +140,7 @@ class _NavDestinationState extends State<_NavDestination> {
 
   @override
   Widget build(BuildContext context) {
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 160);
+    final duration = AppMotion.duration(context, 190);
     final foreground = widget.selected ? _ink : _muted;
     return Semantics(
       key: ValueKey('nav-${widget.target}'),
@@ -143,8 +150,15 @@ class _NavDestinationState extends State<_NavDestination> {
       onTap: widget.onTap,
       excludeSemantics: true,
       child: Padding(
-        padding: const EdgeInsets.all(2),
+        padding: EdgeInsets.fromLTRB(
+          2,
+          widget.post ? 2 : widget.labelTop - 36,
+          2,
+          2,
+        ),
         child: Material(
+          clipBehavior: Clip.antiAlias,
+          borderRadius: BorderRadius.circular(14),
           color: Colors.transparent,
           child: InkWell(
             onTap: widget.onTap,
@@ -152,6 +166,7 @@ class _NavDestinationState extends State<_NavDestination> {
             onFocusChange: (value) => setState(() => focused = value),
             borderRadius: BorderRadius.circular(16),
             focusColor: Colors.transparent,
+            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
             hoverColor: _sage,
             highlightColor: _sage,
             splashColor: _green.withValues(alpha: .12),
@@ -166,15 +181,17 @@ class _NavDestinationState extends State<_NavDestination> {
               ),
               child: Column(
                 children: [
-                  SizedBox(height: widget.post ? 2 : widget.labelTop - 44),
+                  SizedBox(height: widget.post ? 2 : 0),
                   AnimatedScale(
-                    scale: widget.post && pressed ? .96 : 1,
+                    scale: pressed ? .94 : 1,
                     duration: duration,
+                    curve: AppMotion.curve,
                     child: AnimatedContainer(
                       key: ValueKey('nav-icon-${widget.target}'),
+                      curve: AppMotion.curve,
                       duration: duration,
-                      width: widget.post ? 56 : 44,
-                      height: widget.post ? 56 : 38,
+                      width: widget.post ? widget.labelTop - 6 : 42,
+                      height: widget.post ? widget.labelTop - 6 : 32,
                       decoration: BoxDecoration(
                         color: widget.post
                             ? _green
@@ -191,7 +208,7 @@ class _NavDestinationState extends State<_NavDestination> {
                             ? const [
                                 BoxShadow(
                                   color: Color(0x302D5A49),
-                                  blurRadius: 14,
+                                  blurRadius: 9,
                                   offset: Offset(0, 4),
                                 ),
                               ]
@@ -204,13 +221,11 @@ class _NavDestinationState extends State<_NavDestination> {
                       ),
                     ),
                   ),
-                  SizedBox(height: widget.post ? widget.labelTop - 60 : 4),
+                  SizedBox(height: widget.post ? 2 : 4),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 2),
                     decoration: BoxDecoration(
-                      color: widget.post && widget.selected
-                          ? _sage
-                          : Colors.transparent,
+                      color: Colors.transparent,
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(

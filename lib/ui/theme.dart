@@ -15,9 +15,11 @@ ThemeData errandlyTheme({
 }) {
   final base = ThemeData(
     useMaterial3: true,
+    splashFactory: InkRipple.splashFactory,
     visualDensity: VisualDensity.standard,
     materialTapTargetSize: MaterialTapTargetSize.padded,
     fontFamily: fontFamily,
+    fontFamilyFallback: const ['Manrope'],
     scaffoldBackgroundColor: background,
     colorScheme: ColorScheme.fromSeed(
       seedColor: primary,
@@ -71,8 +73,48 @@ ThemeData errandlyTheme({
       elevation: 0,
       titleTextStyle: AppText.title.copyWith(fontFamily: fontFamily),
     ),
+    badgeTheme: const BadgeThemeData(
+      backgroundColor: AppColors.amber,
+      smallSize: 9,
+      textColor: ink,
+    ),
+    dialogTheme: const DialogThemeData(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(22)),
+      ),
+      titleTextStyle: TextStyle(
+        fontFamily: AppText.font,
+        fontSize: 19,
+        fontWeight: FontWeight.w600,
+        color: ink,
+      ),
+      contentTextStyle: TextStyle(
+        fontFamily: AppText.font,
+        fontSize: 14,
+        height: 1.55,
+        color: muted,
+      ),
+    ),
+    popupMenuTheme: const PopupMenuThemeData(
+      color: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(16)),
+      ),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(
+        hoverColor: pale,
+        highlightColor: line,
+        focusColor: pale,
+      ),
+    ),
     bottomSheetTheme: const BottomSheetThemeData(
       backgroundColor: AppColors.surface,
+      dragHandleColor: Color(0xFFACBDB3),
+      dragHandleSize: Size(36, 4),
       surfaceTintColor: Colors.transparent,
     ),
     splashColor: AppColors.primary.withValues(alpha: .12),
@@ -122,6 +164,8 @@ ThemeData errandlyTheme({
     ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: forest,
+      elevation: 3,
+      behavior: SnackBarBehavior.floating,
       contentTextStyle: TextStyle(color: Colors.white, fontFamily: fontFamily),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppSize.radius),
@@ -172,14 +216,16 @@ ThemeData errandlyTheme({
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
+      floatingLabelBehavior: FloatingLabelBehavior.always,
       errorMaxLines: 3,
       filled: true,
       fillColor: Colors.white,
-      contentPadding: const EdgeInsets.all(16),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      disabledBorder: inputBorder(line),
       labelStyle: TextStyle(
         color: muted,
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
+        fontSize: 14,
+        fontWeight: FontWeight.w500,
       ),
       floatingLabelStyle: TextStyle(
         color: primary,
@@ -194,7 +240,7 @@ ThemeData errandlyTheme({
       prefixIconColor: muted,
       suffixIconColor: muted,
       border: inputBorder(line),
-      enabledBorder: inputBorder(line),
+      enabledBorder: inputBorder(const Color(0xFF97A89E)),
       focusedBorder: inputBorder(primary, 2),
       errorBorder: inputBorder(base.colorScheme.error),
       focusedErrorBorder: inputBorder(base.colorScheme.error, 2),
@@ -234,23 +280,73 @@ ThemeData errandlyTheme({
         (states) => states.contains(WidgetState.selected) ? primary : line,
       ),
     ),
-    dialogTheme: DialogThemeData(
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppSize.radius),
-        side: const BorderSide(color: line),
+  );
+}
+
+const authBackground = BoxDecoration(
+  gradient: LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0xFFF1F5E6), AppColors.background, Color(0xFFFFF8EE)],
+    stops: [0, .38, 1],
+  ),
+);
+
+ThemeData authFormTheme({bool registration = false}) {
+  final base = loginTheme();
+  const border = OutlineInputBorder(
+    borderRadius: BorderRadius.all(Radius.circular(14)),
+    borderSide: BorderSide(color: Color(0xFF94A39A)),
+  );
+  return base.copyWith(
+    inputDecorationTheme: base.inputDecorationTheme.copyWith(
+      contentPadding: EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: registration ? 12 : 14,
       ),
+      isDense: registration,
+      errorStyle: const TextStyle(
+        fontSize: 12,
+        height: 1.35,
+        fontWeight: FontWeight.w500,
+      ),
+      helperStyle: AppText.caption,
+      enabledBorder: border,
+      focusedBorder: border.copyWith(
+        borderSide: const BorderSide(color: teal, width: 2),
+      ),
+      prefixIconColor: WidgetStateColor.resolveWith(
+        (states) => states.contains(WidgetState.focused) ? teal : muted,
+      ),
+      hintStyle: const TextStyle(color: muted, fontSize: 14),
     ),
-    popupMenuTheme: PopupMenuThemeData(
-      color: Colors.white,
-      textStyle: TextStyle(
-        color: foreground,
-        fontFamily: fontFamily,
-        fontSize: 13,
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppSize.radius),
-        side: const BorderSide(color: line),
+    filledButtonTheme: FilledButtonThemeData(
+      style: base.filledButtonTheme.style!.copyWith(
+        minimumSize: const WidgetStatePropertyAll(Size(0, 54)),
+        textStyle: const WidgetStatePropertyAll(
+          TextStyle(
+            fontFamily: AppText.font,
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled)
+              ? const Color(0xFFDEE5DF)
+              : teal,
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled)
+              ? const Color(0xFF526059)
+              : Colors.white,
+        ),
+        shadowColor: const WidgetStatePropertyAll(Color(0x802D5A49)),
+        elevation: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) return 0;
+          if (states.contains(WidgetState.pressed)) return 1;
+          return states.contains(WidgetState.hovered) ? 5 : 3;
+        }),
+        animationDuration: AppSize.motion,
       ),
     ),
   );
