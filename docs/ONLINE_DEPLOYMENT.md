@@ -65,6 +65,19 @@ demo passwords on a public service. Existing demo verification and money-transfe
 commands remain disabled/restricted; a hosted API is not a real payment or identity
 provider. New users cannot bypass existing verification requirements.
 
+For the explicitly selected fresh presentation database, run
+`php tools/prepare-presentation-accounts.php` once. It creates private random
+passwords and a hash-only manifest under ignored `build/cloud-presentation/`.
+Keep the credentials text file private and put the contents of `accounts.json`
+in Render's `ERRANDLY_PRESENTATION_ACCOUNTS` secret environment variable.
+The CLI-only startup initializer creates four fictional, test-verified accounts
+and eight prepaid/no-purchase errands, with opening simulated balances recorded
+in the ledger. Posting uses the actual command implementation to reserve fees.
+It refuses databases containing unrelated existing accounts. Subsequent starts
+preserve passwords, balances, completed errands, and later registrations.
+Remove the manifest environment variable after the first successful deployment.
+These fixture verification flags do not represent real email, SMS or ID checks.
+
 ## Verify before distributing the APK
 
 - Check the database TLS cipher and schema, and run a rolled-back transactional

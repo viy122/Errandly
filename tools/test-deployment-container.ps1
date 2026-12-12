@@ -22,7 +22,7 @@ try {
     if ($response.StatusCode -ne 503 -or ($response.Content | ConvertFrom-Json).error -ne 'Service temporarily unavailable. Please try again.') {
         throw 'Unavailable database did not return the expected JSON health error.'
     }
-    foreach ($path in @('/api/config.example.php', '/api/runtime_config.php', '/api/setup.php', '/api/schema.sql', '/api/bootstrap.php')) {
+    foreach ($path in @('/api/config.example.php', '/api/runtime_config.php', '/api/setup.php', '/api/presentation_seed.php', '/api/schema.sql', '/api/bootstrap.php')) {
         $blocked = Invoke-WebRequest "$base$path" -SkipHttpErrorCheck -TimeoutSec 3
         if ($blocked.StatusCode -ne 403) { throw "A private backend file was exposed: $path" }
     }

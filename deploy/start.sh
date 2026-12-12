@@ -12,4 +12,10 @@ if [ "${ERRANDLY_INITIALIZE_SCHEMA:-1}" = '1' ]; then
     php /var/www/html/api/setup.php --existing-database
 fi
 
+# Explicit presentation-only provisioning; hashes are private environment data.
+# The initializer refuses unrelated accounts and never resets existing fixtures.
+if [ -n "${ERRANDLY_PRESENTATION_ACCOUNTS:-}" ]; then
+    php /var/www/html/api/presentation_seed.php
+fi
+
 exec apache2-foreground
