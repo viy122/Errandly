@@ -112,11 +112,33 @@ References: [TiDB free plans](https://docs.pingcap.com/tidbcloud/select-cluster-
 [Render Free](https://render.com/docs/free),
 [Render Docker](https://render.com/docs/docker).
 
-## Preparation status
+## Presentation deployment status
 
-The Docker image built successfully. Container HTTP/configuration checks, TLS
-configuration checks, isolated schema setup/restart checks and the existing eleven
-PHP/database/HTTP workflow suites passed locally. Actual TiDB TLS, SQL compatibility,
-cloud import, remote API deployment and the final online APK remain dependent on
-hosting-account access and live cloud connection details. No online service is
-claimed ready until its health and account workflows have been verified.
+The presentation API is deployed at
+`https://errandly-api.onrender.com/api/index.php` on Render Free, using the private
+`errandly` database in a TiDB Starter Singapore instance. Database TLS certificate
+and cipher checks are enforced by the server. `/healthz` returned HTTP 200 with
+`ok: true`, `storage: mysql`, and `demo: false`.
+
+Four fictional accounts were provisioned with unique private passwords. Thirty-two
+additional errands were posted through the actual API, bringing the presentation
+data to 40 available errands, all in Nasugbu, Batangas, with sample distances up to
+3.2 km. One separate rehearsal errand is completed. No XAMPP records were uploaded.
+The one-time account manifest was removed from the service after initialization.
+
+Live HTTPS checks passed for all four credential logins, authenticated session
+reads, posting, retry protection, two-account acceptance, progress, private proof
+upload/download and access restrictions, handoff PIN, and a single earnings release.
+After redeploying the existing image without the initializer, a read-only database
+query confirmed four accounts, 40 posted errands, one completed errand, zero errands
+outside Nasugbu, the preserved proof payload checksum, and the unchanged combined
+wallet balance of 5,008 simulated CY. The restarted API was healthy.
+
+`Errandly-Online.apk` was built for Android 7+ with the actual HTTPS URL, and its APK
+signature, ZIP integrity, native plugin registration and compiled endpoint for all
+three CPU architectures were checked. Private credentials, APK and installation
+guide are delivered separately in the owner's Downloads folder, not committed.
+Physical-device installation, camera/location permissions and a mobile-data
+rehearsal still require checking on the actual Android phone. This is a test-signed
+presentation build; real payments, OTP/identity providers and push delivery remain
+unconnected.
