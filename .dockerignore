@@ -1,0 +1,14 @@
+**
+!Dockerfile
+!api/
+!api/**
+!deploy/
+!deploy/apache.conf
+!deploy/php.ini
+!deploy/start.sh
+api/config.local.php
+api/*tests.php
+api/seed.php
+**/.env*
+**/*.pem
+**/*.key

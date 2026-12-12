@@ -2,6 +2,7 @@
 declare(strict_types=1);
 date_default_timezone_set('UTC');
 require_once __DIR__ . '/business_model.php';
+require_once __DIR__ . '/runtime_config.php';
 
 function config(): array {
     static $config;
@@ -10,21 +11,20 @@ function config(): array {
         if (is_file(__DIR__ . '/config.local.php')) {
             $config = array_replace($config, require __DIR__ . '/config.local.php');
         }
-        foreach (['host', 'port', 'database', 'username', 'password'] as $key) {
-            $value = getenv('ERRANDLY_DB_' . strtoupper($key));
-            if ($value !== false) $config[$key] = $value;
-        }
-        if (getenv('ERRANDLY_DEMO') !== false) $config['demo'] = getenv('ERRANDLY_DEMO') === '1';
-        if (getenv('ERRANDLY_SUPPORT_USERS') !== false) $config['support_users'] = array_filter(array_map('trim',explode(',',getenv('ERRANDLY_SUPPORT_USERS'))));
+        $config = runtimeConfiguration($config);
     }
     return $config;
 }
 function db(bool $withDatabase = true): PDO {
     $c = config();
-    $db = new PDO('mysql:host=' . $c['host'] . ';port=' . $c['port'] .
-        ($withDatabase ? ';dbname=' . $c['database'] : '') . ';charset=utf8mb4',
-        $c['username'], $c['password'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES => false]);
+    $connection = databaseConnectionSpec($c, $withDatabase);
+    $db = new PDO($connection['dsn'], $c['username'], $c['password'], $connection['options']);
+    if (($c['ssl_ca'] ?? '') !== '') {
+        $cipher = $db->query("SHOW STATUS LIKE 'Ssl_cipher'")->fetch();
+        if (!$cipher || ($cipher['Value'] ?? '') === '') {
+            throw new RuntimeException('The database connection did not establish TLS.');
+        }
+    }
     $db->exec("SET time_zone = '+00:00'");
     return $db;
 }

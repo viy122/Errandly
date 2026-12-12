@@ -6,6 +6,9 @@ return [
     'database' => 'errandly',
     'username' => 'root',
     'password' => '',
+    // Cloud deployments require a readable CA bundle and verified TLS.
+    'ssl_ca' => '',
+    'db_tls_required' => false,
     // Development only: account switching, simulated payments and verification.
     'demo' => true,
     // Existing account IDs authorized to review cancellations. Never client supplied.
