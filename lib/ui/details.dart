@@ -12,9 +12,25 @@ import 'motion.dart';
 import 'errand_recovery.dart';
 import 'proof_uploads.dart';
 import 'errand_map.dart';
+import 'requester_home.dart';
+import 'page_widgets.dart';
+import 'runner_errand_details.dart';
+import 'theme.dart';
 
-void openDetails(BuildContext context, ErrandStore s, Errand e) =>
-    sheet(context, TaskDetails(store: s, errand: e));
+bool _runnerDetailsFor(ErrandStore store, Errand errand) =>
+    store.currentId != null &&
+    (errand.runnerId == store.currentId ||
+        (store.runnerMode && errand.ownerId != store.currentId));
+
+void openDetails(BuildContext context, ErrandStore s, Errand e) => sheet(
+  context,
+  TaskDetails(store: s, errand: e),
+  showDragHandle: !_runnerDetailsFor(s, e),
+  backgroundColor: _runnerDetailsFor(s, e)
+      ? const Color(0xFFFAF9F5)
+      : Colors.white,
+);
+
 void openChat(
   BuildContext context,
   ErrandStore s,
@@ -68,6 +84,7 @@ class TaskDetails extends StatefulWidget {
 
 class _TaskDetailsState extends State<TaskDetails> {
   final pin = TextEditingController();
+  final scroll = ScrollController();
   String? pinError;
   ErrandStore get s => widget.store;
   Errand get e => widget.errand;
@@ -79,6 +96,7 @@ class _TaskDetailsState extends State<TaskDetails> {
   @override
   void dispose() {
     pin.dispose();
+    scroll.dispose();
     super.dispose();
   }
 
@@ -115,60 +133,67 @@ class _TaskDetailsState extends State<TaskDetails> {
     );
   }
 
-  Widget tracker() => Column(
+  Widget tracker({bool runnerLayout = false}) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const SizedBox(height: 18),
-      Text(
-        e.ownerId == s.currentId ? 'Runner progress' : 'Your job progress',
-        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-      ),
-      const SizedBox(height: 12),
-      TaskProgress(errand: e),
-      ExpansionTile(
-        tilePadding: EdgeInsets.zero,
-        childrenPadding: EdgeInsets.zero,
-        shape: const Border(),
-        collapsedShape: const Border(),
-        title: const Text(
-          'View progress history',
-          style: TextStyle(fontSize: 11, color: muted),
+      if (!runnerLayout) ...[
+        const SizedBox(height: 18),
+        Text(
+          e.ownerId == s.currentId ? 'Runner progress' : 'Your job progress',
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
         ),
-        children: [
-          for (var i = 0; i < 8; i++)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 7),
-              child: Row(
-                children: [
-                  Icon(
-                    i <= e.progress
-                        ? Icons.check_circle
-                        : Icons.radio_button_unchecked,
-                    color: i <= e.progress ? teal : muted,
-                    size: 16,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      progressLabels[i],
-                      style: const TextStyle(fontSize: 12),
+        const SizedBox(height: 12),
+        TaskProgress(errand: e),
+        ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          childrenPadding: EdgeInsets.zero,
+          shape: const Border(),
+          collapsedShape: const Border(),
+          title: const Text(
+            'View progress history',
+            style: TextStyle(fontSize: 11, color: muted),
+          ),
+          children: [
+            for (var i = 0; i < 8; i++)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 7),
+                child: Row(
+                  children: [
+                    Icon(
+                      i <= e.progress
+                          ? Icons.check_circle
+                          : Icons.radio_button_unchecked,
+                      color: i <= e.progress ? teal : muted,
+                      size: 16,
                     ),
-                  ),
-                  Text(
-                    e.history[i] == null ? '—' : timeLabel(e.history[i]!),
-                    style: const TextStyle(fontSize: 10, color: muted),
-                  ),
-                ],
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        progressLabels[i],
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ),
+                    Text(
+                      e.history[i] == null ? '—' : timeLabel(e.history[i]!),
+                      style: const TextStyle(fontSize: 10, color: muted),
+                    ),
+                  ],
+                ),
               ),
-            ),
-        ],
-      ),
+          ],
+        ),
+      ],
       if (e.runnerId == s.currentId &&
           !e.terminal &&
           !e.cancellationPending &&
           e.progress < 5) ...[
         if (e.progress == 2 && e.budget > 0)
-          ProofUploadPanel(store: s, errand: e, picker: widget.proofPicker),
+          ProofUploadPanel(
+            store: s,
+            errand: e,
+            picker: widget.proofPicker,
+            compact: runnerLayout,
+          ),
         const SizedBox(height: 14),
         if (e.progress != 2 ||
             e.budget == 0 ||
@@ -225,6 +250,7 @@ class _TaskDetailsState extends State<TaskDetails> {
             errand: e,
             picker: widget.proofPicker,
             delivery: true,
+            compact: runnerLayout,
           ),
           const SizedBox(height: 16),
           CompletionPinInput(
@@ -247,13 +273,14 @@ class _TaskDetailsState extends State<TaskDetails> {
                 ? 'PIN locked after five incorrect attempts. Ask the requester to replace the handoff PIN.'
                 : 'Ask the requester for the PIN after handing over the item. Only the requester can view it. ${5 - e.pinAttempts} attempts remaining.',
             icon: Icons.lock_outline,
+            backgroundColor: runnerLayout ? homeSage : pale,
           ),
         ],
       ],
       if (e.status == ErrandStatus.waiting && !e.cancellationPending) ...[
         Panel(
           padding: 16,
-          color: pale,
+          color: runnerLayout ? homeSage : pale,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -301,9 +328,10 @@ class _TaskDetailsState extends State<TaskDetails> {
         ],
       ],
       if (e.status == ErrandStatus.completed) ...[
-        note(
-          'Completed! Runner earned ${money(e.fee)} CY. Purchase: ${e.purchaseAmount(e.actualCost ?? e.budget)} · Refund: ${e.purchaseAmount(e.refund)} · Service fee: ${money(e.serviceFee)} CY.${e.pesoPurchase ? ' Purchase reimbursement and refund are separate simulated peso transfers.' : ''}',
-        ),
+        if (!runnerLayout)
+          note(
+            'Completed! Runner earned ${money(e.fee)} CY. Purchase: ${e.purchaseAmount(e.actualCost ?? e.budget)} · Refund: ${e.purchaseAmount(e.refund)} · Service fee: ${money(e.serviceFee)} CY.${e.pesoPurchase ? ' Purchase reimbursement and refund are separate simulated peso transfers.' : ''}',
+          ),
         const SizedBox(height: 12),
         if ((e.ownerId == s.currentId || e.runnerId == s.currentId) &&
             !s.reviews.any(
@@ -335,11 +363,331 @@ class _TaskDetailsState extends State<TaskDetails> {
       ],
     ],
   );
+  void showRunnerMap() => sheet(
+    context,
+    Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Pickup & drop-off pins',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Close errand map',
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close),
+              ),
+            ],
+          ),
+          SizedBox(
+            height: 330,
+            child: ErrandMap(
+              points: [
+                if (e.pickupPoint != null) e.pickupPoint!,
+                if (e.destinationPoint != null) e.destinationPoint!,
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Green: pickup - Orange: drop-off',
+            style: TextStyle(fontSize: 11, color: homeMuted),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget moreRunnerActions(BuildContext context) => PopupMenuButton<String>(
+    key: const ValueKey('runner-more-actions'),
+    tooltip: 'More actions',
+    onOpened: () => FocusScope.of(context).unfocus(),
+    onSelected: (value) {
+      FocusScope.of(context).unfocus();
+      if (value == 'cancel') cancelDialog(context, s, e);
+      if (value == 'report') reportDialog(context, s, e);
+    },
+    itemBuilder: (_) => [
+      if (e.runnerId == s.currentId && !e.terminal && !e.cancellationPending)
+        const PopupMenuItem(
+          value: 'cancel',
+          child: Text('Request cancellation'),
+        ),
+      const PopupMenuItem(value: 'report', child: Text('Report a problem')),
+    ],
+    child: Container(
+      constraints: const BoxConstraints(minHeight: 48),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: homeBorder),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: const Row(
+        children: [
+          Icon(Icons.more_horiz, size: 20, color: homeGreen),
+          SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'More actions',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: homeInk,
+              ),
+            ),
+          ),
+          Icon(Icons.expand_more, size: 18, color: homeGreen),
+        ],
+      ),
+    ),
+  );
+
+  Widget runnerDetails(BuildContext context, UserProfile owner) => Theme(
+    data: errandlyPageTheme(),
+    child: Builder(
+      builder: (context) => Material(
+        color: const Color(0xFFFAF9F5),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+        clipBehavior: Clip.antiAlias,
+        child: LayoutBuilder(
+          builder: (context, box) => SizedBox(
+            height: box.hasBoundedHeight
+                ? box.maxHeight
+                : MediaQuery.sizeOf(context).height * .88,
+            child: Column(
+              children: [
+                Padding(
+                  key: const ValueKey('runner-details-header'),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
+                  child: Column(
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 32,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: homeBorder,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Errand details',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: homeInk,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Close details',
+                            onPressed: () => Navigator.pop(context),
+                            icon: const Icon(Icons.close, color: homeInk),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+                Expanded(
+                  child: ScrollConfiguration(
+                    behavior: ScrollConfiguration.of(context)
+                        .copyWith(scrollbars: false),
+                    child: Scrollbar(
+                      controller: scroll,
+                      thumbVisibility: true,
+                      thickness: 4,
+                      radius: const Radius.circular(8),
+                      child: SingleChildScrollView(
+                        key: const ValueKey('runner-details-body'),
+                        controller: scroll,
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            RunnerDetailIdentity(errand: e, requester: owner),
+                            const SizedBox(height: 16),
+                            RunnerProgressSummary(errand: e),
+                            const SizedBox(height: 12),
+                            if (e.cancellationPending)
+                              CancellationPanel(
+                                store: s,
+                                errand: e,
+                                backgroundColor: homeSage,
+                              )
+                            else if (e.runnerId != null)
+                              tracker(runnerLayout: true),
+                            if (e.available &&
+                                s.currentId != e.ownerId &&
+                                s.runnerMode)
+                              FilledButton(
+                                onPressed: () => acceptDialog(
+                                  context,
+                                  s,
+                                  e,
+                                  showTaskAfter: false,
+                                ),
+                                child: const Text('Accept Errand'),
+                              ),
+                            if (e.runnerId != null)
+                              RunnerProgressHistory(errand: e),
+                            const SizedBox(height: 16),
+                            RunnerRouteCard(
+                              errand: e,
+                              onMap:
+                                  e.pickupPoint != null ||
+                                      e.destinationPoint != null
+                                  ? showRunnerMap
+                                  : null,
+                            ),
+                            const SizedBox(height: 16),
+                            RunnerPaymentSummary(errand: e),
+                            if (e.status == ErrandStatus.cancelled &&
+                                e.cancellationReason != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 12),
+                                child: Text(
+                                  'Cancellation: ${e.cancellationReason}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: homeMuted,
+                                  ),
+                                ),
+                              ),
+                            if (e.proofFiles.isNotEmpty &&
+                                (e.ownerId == s.currentId ||
+                                    e.runnerId == s.currentId ||
+                                    s.isSupport))
+                              ExpansionTile(
+                                title: const Text(
+                                  'View saved proof',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: homeGreen,
+                                  ),
+                                ),
+                                shape: const Border(),
+                                collapsedShape: const Border(),
+                                tilePadding: EdgeInsets.zero,
+                                children: [ProofGallery(store: s, errand: e)],
+                              ),
+                            if (e.proofFiles.isEmpty &&
+                                (e.receipt || e.itemPhoto))
+                              ExpansionTile(
+                                title: const Text(
+                                  'View saved proof',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: homeGreen,
+                                  ),
+                                ),
+                                tilePadding: EdgeInsets.zero,
+                                shape: const Border(),
+                                collapsedShape: const Border(),
+                                children: [
+                                  if (e.receipt)
+                                    runnerDetailAmount(
+                                      'Legacy sample receipt',
+                                      e.purchaseAmount(e.actualCost ?? 0),
+                                    ),
+                                  if (e.itemPhoto)
+                                    const Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: Text(
+                                        'Legacy sample item photo',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: homeMuted,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            const SizedBox(height: 16),
+                            OutlinedButton.icon(
+                              onPressed: () => openChat(context, s, e),
+                              icon: const Icon(
+                                Icons.chat_bubble_outline,
+                                size: 18,
+                              ),
+                              label: const Text('Message requester'),
+                            ),
+                            ExpansionTile(
+                              tilePadding: EdgeInsets.zero,
+                              shape: const Border(),
+                              collapsedShape: const Border(),
+                              title: const Text(
+                                'Instructions & details',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                              children: [
+                                Text(
+                                  e.description,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    height: 1.5,
+                                  ),
+                                ),
+                                runnerDetailAmount('Category', e.category),
+                                runnerDetailAmount('Listing area', e.area),
+                                runnerDetailAmount(
+                                  'Travel / delivery method',
+                                  e.transport,
+                                ),
+                                for (final review in s.reviews.where(
+                                  (review) => review.toId == owner.id,
+                                ))
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 6,
+                                    ),
+                                    child: Text(
+                                      '${review.stars} stars - ${review.text}',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: homeMuted,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            moreRunnerActions(context),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: s,
     builder: (context, _) {
       final owner = s.users[e.ownerId]!;
+      if (_runnerDetailsFor(s, e)) return runnerDetails(context, owner);
       return SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
         child: Column(
@@ -386,7 +734,9 @@ class _TaskDetailsState extends State<TaskDetails> {
                         ],
                       ),
                       Text(
-                        '${owner.rating.toStringAsFixed(1)} ★ · ${owner.completed} completed',
+                        s.ratingForUser(owner.id, runner: false) == null
+                            ? 'No requester ratings yet'
+                            : '${s.ratingForUser(owner.id, runner: false)!.toStringAsFixed(1)} requester rating · ${s.completedForUser(owner.id, runner: false)} completed requests',
                         style: const TextStyle(fontSize: 10, color: muted),
                       ),
                     ],
@@ -672,7 +1022,7 @@ class _CancelForm extends StatefulWidget {
 class _CancelFormState extends State<_CancelForm> {
   String reason = 'No longer needed';
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => SingleChildScrollView(
     padding: const EdgeInsets.all(24),
     child: Column(
       mainAxisSize: MainAxisSize.min,
@@ -768,7 +1118,9 @@ class _ReportFormState extends State<ReportForm> {
           ),
         ),
         const SizedBox(height: 20),
-        FilledButton(
+        AsyncActionButton(
+          label: 'Submit Report',
+          loadingLabel: 'Submitting…',
           onPressed: () async {
             if (description.text.trim().isEmpty) {
               toast(context, 'Describe the problem first.');
@@ -789,7 +1141,6 @@ class _ReportFormState extends State<ReportForm> {
             Navigator.pop(context);
             toast(context, 'Report Submitted. Track it in Safety Center.');
           },
-          child: const Text('Submit Report'),
         ),
       ],
     ),
@@ -1206,48 +1557,79 @@ class MessagesPage extends StatelessWidget {
   Widget thread(BuildContext context, Errand e, String otherId) {
     final entries = store.conversationMessages(e, otherId);
     final other = store.users[otherId]!;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Panel(
-        padding: 6,
-        interactive: true,
-        child: ListTile(
-          leading: Avatar(other),
-          title: Text(
-            other.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+    final unread = store.notifications.any(
+      (notice) =>
+          notice.userId == store.currentId &&
+          !notice.read &&
+          notice.type == 'Messages' &&
+          notice.errandId == e.id &&
+          entries.any(
+            (message) =>
+                message.senderId == otherId &&
+                (notice.text == '${other.name}: ${message.text}' ||
+                    notice.text == '${other.firstName}: ${message.text}'),
           ),
-          subtitle: Padding(
-            padding: const EdgeInsets.only(top: 5),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  e.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+    );
+    return InkWell(
+      key: ValueKey('inbox-${e.id}-$otherId'),
+      onTap: () => openChat(context, store, e, otherId: otherId),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Badge(
+              key: ValueKey('thread-unread-${e.id}-$otherId'),
+              isLabelVisible: unread,
+              backgroundColor: homeGreen,
+              child: CircleAvatar(
+                radius: 21,
+                backgroundColor: homeSage,
+                foregroundColor: homeInk,
+                child: Text(
+                  other.initials,
                   style: const TextStyle(
-                    fontSize: 10,
-                    color: teal,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  entries.isEmpty
-                      ? 'Start your conversation'
-                      : entries.last.text,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12, color: muted),
-                ),
-              ],
+              ),
             ),
-          ),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => openChat(context, store, e, otherId: otherId),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    other.name,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                      color: homeInk,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    e.title,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: homeGreen,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    entries.isEmpty
+                        ? 'Start your conversation'
+                        : entries.last.text,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, color: homeMuted),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -1263,7 +1645,7 @@ class MessagesPage extends StatelessWidget {
         children: [
           PageTitle(
             'Messages',
-            'Private conversations with requesters and runners.',
+            '',
             trailing: modal
                 ? IconButton(
                     tooltip: 'Close messages',
@@ -1273,11 +1655,25 @@ class MessagesPage extends StatelessWidget {
                 : null,
           ),
           if (list.isEmpty)
-            const Empty(
+            const PageEmptyState(
               'No conversations yet',
               'Message a requester from an errand to start a conversation.',
+              compact: true,
+              icon: Icons.chat_bubble_outline,
             ),
-          for (final entry in list) thread(context, entry.$1, entry.$2),
+          if (list.isNotEmpty)
+            HomeSurface(
+              padding: 0,
+              child: Column(
+                children: [
+                  for (var index = 0; index < list.length; index++) ...[
+                    if (index > 0)
+                      const Divider(height: 1, indent: 14, endIndent: 14),
+                    thread(context, list[index].$1, list[index].$2),
+                  ],
+                ],
+              ),
+            ),
         ],
       );
     },

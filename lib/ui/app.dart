@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../state/errand_store.dart';
@@ -15,106 +16,135 @@ import 'mobile_header.dart';
 import 'page_header.dart';
 import 'bottom_navigation.dart';
 import 'intro.dart';
+import 'mascot_splash.dart';
+import '../data/public_entry.dart';
 import 'onboarding.dart';
 import 'in_app_alerts.dart';
 import 'notification_settings.dart';
 import 'theme.dart';
+import 'web_app_viewport.dart';
+import 'runner_widgets.dart';
+import 'design_tokens.dart';
 
 class ErrandlyApp extends StatelessWidget {
   const ErrandlyApp({super.key, required this.store, this.showIntro = false});
   final ErrandStore store;
   final bool showIntro;
+
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'Errandly — Everyday help, anywhere',
     debugShowCheckedModeBanner: false,
     theme: errandlyTheme(),
-    home: IntroGate(
-      enabled: showIntro,
-      child: OnboardingGate(
-        preferences: store.preferences,
-        enabled: showIntro,
-        child: ListenableBuilder(
-          listenable: store,
-          builder: (context, _) => Column(
-            children: [
-              if (store.databaseBacked && store.busy)
-                const LinearProgressIndicator(minHeight: 3),
-              if (store.api?.storageWarning != null)
-                Material(
-                  color: const Color(0xFFFFE7AB),
-                  child: SafeArea(
-                    bottom: false,
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Text(
-                        store.api!.storageWarning!,
-                        style: const TextStyle(fontSize: 12),
+    builder: kIsWeb ? (context, child) => WebAppViewport(child: child!) : null,
+    home: PublicIntroGate(
+      enabled:
+          kIsWeb &&
+          showIntro &&
+          isPublicEntry() &&
+          store.currentId == null &&
+          store.api?.token == null,
+      child: IntroGate(
+        enabled: showIntro && !kIsWeb,
+        child: OnboardingGate(
+          preferences: store.preferences,
+          enabled: showIntro && !kIsWeb,
+          child: ListenableBuilder(
+            listenable: store,
+            builder: (context, _) => Theme(
+              data: kIsWeb && store.currentId == null
+                  ? loginTheme()
+                  : errandlyTheme(),
+              child: Column(
+                children: [
+                  if (store.databaseBacked && store.busy)
+                    const LinearProgressIndicator(minHeight: 3),
+                  if (store.api?.storageWarning != null)
+                    Material(
+                      color: const Color(0xFFFFE7AB),
+                      child: SafeArea(
+                        bottom: false,
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Text(
+                            store.api!.storageWarning!,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ),
-              if (store.databaseBacked && store.connectionError != null)
-                Material(
-                  color: const Color(0xFFFFE7AB),
-                  child: SafeArea(
-                    bottom: false,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              store.connectionError!,
-                              style: const TextStyle(fontSize: 12),
-                            ),
+                  if (store.databaseBacked && store.connectionError != null)
+                    Material(
+                      color: const Color(0xFFFFE7AB),
+                      child: SafeArea(
+                        bottom: false,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
                           ),
-                          TextButton(
-                            onPressed: store.busy
-                                ? null
-                                : () => store.currentId == null
-                                      ? store.initialize()
-                                      : store.reload(),
-                            child: const Text('Retry'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              Expanded(
-                child: store.currentId == null && store.initializing
-                    ? const Scaffold(
-                        body: Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
+                          child: Row(
                             children: [
-                              CircularProgressIndicator(),
-                              SizedBox(height: 18),
-                              Text('Connecting to Errandly…'),
-                              SizedBox(height: 8),
-                              Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 24),
+                              Expanded(
                                 child: Text(
-                                  'Restoring your session. The first connection may take a minute.',
-                                  textAlign: TextAlign.center,
+                                  store.connectionError!,
+                                  style: const TextStyle(fontSize: 12),
                                 ),
+                              ),
+                              TextButton(
+                                onPressed: store.busy
+                                    ? null
+                                    : () => store.currentId == null
+                                          ? store.initialize()
+                                          : store.reload(),
+                                child: const Text('Retry'),
                               ),
                             ],
                           ),
                         ),
-                      )
-                    : store.currentId == null
-                    ? Welcome(store: store)
-                    : InAppAlerts(
-                        store: store,
-                        child: Shell(store: store),
                       ),
+                    ),
+                  Expanded(
+                    child:
+                        store.currentId == null &&
+                            store.initializing &&
+                            (!kIsWeb || store.api?.token != null)
+                        ? const Scaffold(
+                            body: Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  CircularProgressIndicator(),
+                                  SizedBox(height: 18),
+                                  Text('Connecting to Errandly…'),
+                                  SizedBox(height: 8),
+                                  Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 24,
+                                    ),
+                                    child: Text(
+                                      'Restoring your session. The first connection may take a minute.',
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        : store.currentId == null
+                        ? kIsWeb
+                              ? PublicLogin(store: store)
+                              : Welcome(store: store)
+                        : !store.user.verified
+                        ? Verification(store: store)
+                        : InAppAlerts(
+                            store: store,
+                            child: Shell(store: store),
+                          ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -190,7 +220,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   void didUpdateWidget(covariant Shell oldWidget) {
     super.didUpdateWidget(oldWidget);
     var resetScroll = previousAccount != s.currentId;
-    if (s.runnerMode && !previousRunnerMode && (page == 1 || page == 2)) {
+    if (s.runnerMode != previousRunnerMode) {
       page = 0;
       resetScroll = true;
     }
@@ -233,12 +263,16 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       ? 4
       : page;
 
+  void switchMode(bool runner) {
+    if (s.busy || !s.user.verified || s.runnerMode == runner) return;
+    if (scroll.hasClients) scroll.jumpTo(0);
+    setState(() => page = 0);
+    s.setMode(runner);
+  }
+
   void postRequest() {
     if (s.runnerMode) {
-      toast(
-        context,
-        'Log out and choose Requester at login to post an errand.',
-      );
+      toast(context, 'Switch to Requester mode on Home to post an errand.');
       return;
     }
     navigate(2);
@@ -429,6 +463,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
           ? Marketplace(
               key: ValueKey('runner-feed-${s.currentId}'),
               store: s,
+              showModeSwitcher: true,
+              onModeChanged: switchMode,
               onPost: postRequest,
               onWallet: () => navigate(3),
               onJobs: () => navigate(1),
@@ -438,6 +474,11 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
               onPost: postRequest,
               onRequests: () => navigate(1),
               onWallet: () => navigate(3),
+              onMessages: () => navigate(5),
+              onNotifications: () =>
+                  sheet(context, NotificationsSheet(store: s)),
+              onTrack: (errand) => openDetails(context, s, errand),
+              onModeChanged: switchMode,
             ),
     1 => MyErrands(store: s, onFind: () => navigate(0), onPost: postRequest),
     2 => PostForm(
@@ -468,142 +509,174 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
+      if (!s.user.verified) return Verification(store: s);
       final desktop = box.maxWidth >= 980;
-      return PopScope(
-        canPop: page == 0,
-        onPopInvokedWithResult: (didPop, result) {
-          if (!didPop) navigate(parentPage);
-        },
-        child: Scaffold(
-          bottomNavigationBar: desktop
-              ? null
-              : ErrandlyBottomNavigation(
-                  runnerMode: s.runnerMode,
-                  selected: selectedTab,
-                  onNavigate: (target) =>
-                      target == 2 ? postRequest() : navigate(target),
-                ),
-          body: SafeArea(
-            bottom: false,
-            child: Row(
-              children: [
-                if (desktop) sidebar(),
-                Expanded(
-                  child: Column(
-                    children: [
-                      if (!desktop && page == 0)
-                        MobileHeader(
-                          store: s,
-                          onProfile: () => navigate(4),
-                          onMessages: s.runnerMode ? null : () => navigate(5),
-                          onNotifications: () =>
-                              sheet(context, NotificationsSheet(store: s)),
-                          onWallet: () => navigate(3),
-                        ),
-                      if (!desktop && page != 0)
-                        SectionPageHeader(
-                          title: headerTitle,
-                          icon: icons[page],
-                          store: s,
-                          onBack: page == 2 || page >= 6
-                              ? () => navigate(parentPage)
-                              : null,
-                          backLabel: backLabel,
-                          onMessages: s.runnerMode ? null : () => navigate(5),
-                          onNotifications: () =>
-                              sheet(context, NotificationsSheet(store: s)),
-                          onAction: page == 4
-                              ? () => openNotificationSettings(context, s)
-                              : page == 3
-                              ? () => openWalletAction(
-                                  context,
-                                  s,
-                                  cashout: s.runnerMode,
-                                )
-                              : null,
-                          actionIcon: page == 4
-                              ? Icons.settings_outlined
-                              : s.runnerMode
-                              ? Icons.north_east
-                              : Icons.add,
-                          actionLabel: page == 4
-                              ? 'Settings'
-                              : s.runnerMode
-                              ? 'Cash out'
-                              : 'Top up',
-                        ),
-                      if (desktop)
-                        Container(
-                          height: 82,
-                          padding: EdgeInsets.symmetric(
-                            horizontal: desktop ? 32 : 16,
+      final requesterHome = page == 0 && !s.runnerMode && s.user.verified;
+      final runnerHome = page == 0 && s.runnerMode && s.user.verified;
+      final styledPage = s.user.verified;
+      return Theme(
+        data: styledPage ? errandlyPageTheme() : Theme.of(context),
+        child: PopScope(
+          canPop: page == 0,
+          onPopInvokedWithResult: (didPop, result) {
+            if (!didPop) navigate(parentPage);
+          },
+          child: Scaffold(
+            backgroundColor: styledPage ? AppColors.background : null,
+            bottomNavigationBar: desktop
+                ? null
+                : ErrandlyBottomNavigation(
+                    runnerMode: s.runnerMode,
+                    selected: selectedTab,
+                    onNavigate: (target) =>
+                        target == 2 ? postRequest() : navigate(target),
+                  ),
+            body: SafeArea(
+              bottom: false,
+              child: Row(
+                children: [
+                  if (desktop) sidebar(),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        if (!desktop && runnerHome)
+                          RunnerFindHeader(
+                            store: s,
+                            onNotifications: () =>
+                                sheet(context, NotificationsSheet(store: s)),
                           ),
-                          decoration: const BoxDecoration(
-                            color: Colors.white,
-                            border: Border(bottom: BorderSide(color: line)),
+                        if (!desktop &&
+                            page == 0 &&
+                            !requesterHome &&
+                            !runnerHome)
+                          MobileHeader(
+                            store: s,
+                            onProfile: () => navigate(4),
+                            onMessages: s.runnerMode ? null : () => navigate(5),
+                            onNotifications: () =>
+                                sheet(context, NotificationsSheet(store: s)),
+                            onWallet: () => navigate(3),
                           ),
-                          child: Row(
-                            children: [
-                              if (page == 2 || page >= 6)
-                                IconButton(
-                                  tooltip: backLabel,
-                                  onPressed: () => navigate(parentPage),
-                                  icon: const Icon(Icons.arrow_back),
+                        if (!desktop && page != 0)
+                          SectionPageHeader(
+                            usePageTheme: styledPage,
+                            title: headerTitle,
+                            icon: icons[page],
+                            store: s,
+                            onBack: page == 2 || page >= 6
+                                ? () => navigate(parentPage)
+                                : null,
+                            backLabel: backLabel,
+                            onMessages: s.runnerMode ? null : () => navigate(5),
+                            onNotifications: () =>
+                                sheet(context, NotificationsSheet(store: s)),
+                            onAction: page == 4 && !s.runnerMode
+                                ? () => openNotificationSettings(context, s)
+                                : page == 3 && !s.runnerMode
+                                ? () => openWalletAction(
+                                    context,
+                                    s,
+                                    cashout: s.runnerMode,
+                                  )
+                                : null,
+                            actionIcon: page == 4
+                                ? Icons.settings_outlined
+                                : s.runnerMode
+                                ? Icons.north_east
+                                : Icons.add,
+                            actionLabel: page == 4
+                                ? 'Settings'
+                                : s.runnerMode
+                                ? 'Cash out'
+                                : 'Top up',
+                          ),
+                        if (desktop && !requesterHome)
+                          Container(
+                            height: 82,
+                            padding: EdgeInsets.symmetric(
+                              horizontal: desktop ? 32 : 16,
+                            ),
+                            decoration: const BoxDecoration(
+                              color: Colors.white,
+                              border: Border(bottom: BorderSide(color: line)),
+                            ),
+                            child: Row(
+                              children: [
+                                if (page == 2 || page >= 6)
+                                  IconButton(
+                                    tooltip: backLabel,
+                                    onPressed: () => navigate(parentPage),
+                                    icon: const Icon(Icons.arrow_back),
+                                  ),
+                                if (page == 0 && s.runnerMode)
+                                  LocationPicker(store: s),
+                                if (page == 0 && !s.runnerMode)
+                                  const Tag('REQUESTER'),
+                                if (page != 0)
+                                  Semantics(
+                                    header: true,
+                                    child: Text(
+                                      headerTitle,
+                                      style: const TextStyle(
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                const Spacer(),
+                                const Tag(
+                                  'LIVE DEMO',
+                                  icon: Icons.circle,
+                                  color: muted,
                                 ),
-                              if (page == 0 && s.runnerMode)
-                                LocationPicker(store: s),
-                              if (page == 0 && !s.runnerMode)
-                                const Tag('REQUESTER'),
-                              if (page != 0)
-                                Semantics(
-                                  header: true,
-                                  child: Text(
-                                    headerTitle,
-                                    style: const TextStyle(
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.w800,
+                                const SizedBox(width: 20),
+                                IconButton(
+                                  tooltip: 'Notifications',
+                                  onPressed: () => sheet(
+                                    context,
+                                    NotificationsSheet(store: s),
+                                  ),
+                                  icon: Badge(
+                                    isLabelVisible: s.hasUnreadAlerts,
+                                    smallSize: 7,
+                                    child: const Icon(
+                                      Icons.notifications_none,
+                                      size: 23,
                                     ),
                                   ),
                                 ),
-                              const Spacer(),
-                              const Tag(
-                                'LIVE DEMO',
-                                icon: Icons.circle,
-                                color: muted,
-                              ),
-                              const SizedBox(width: 20),
-                              IconButton(
-                                tooltip: 'Notifications',
-                                onPressed: () => sheet(
-                                  context,
-                                  NotificationsSheet(store: s),
+                                const SizedBox(width: 12),
+                                InkWell(
+                                  onTap: () => navigate(4),
+                                  child: Avatar(s.user, size: 36),
                                 ),
-                                icon: Badge(
-                                  isLabelVisible: s.hasUnreadAlerts,
-                                  smallSize: 7,
-                                  child: const Icon(
-                                    Icons.notifications_none,
-                                    size: 23,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              InkWell(
-                                onTap: () => navigate(4),
-                                child: Avatar(s.user, size: 36),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                      Expanded(
-                        child: SingleChildScrollView(
-                          controller: scroll,
-                          padding: EdgeInsets.all(desktop ? 32 : 18),
-                          child: Center(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 1240),
-                              child: s.user.verified
-                                  ? AnimatedSwitcher(
+                        Expanded(
+                          child: ScrollConfiguration(
+                            behavior: ScrollConfiguration.of(context)
+                                .copyWith(scrollbars: false),
+                            child: Scrollbar(
+                              controller: scroll,
+                              thumbVisibility: true,
+                              thickness: 4,
+                              radius: const Radius.circular(8),
+                              child: SingleChildScrollView(
+                                controller: scroll,
+                                padding: EdgeInsets.all(
+                                  styledPage
+                                      ? 16
+                                      : desktop
+                                      ? 32
+                                      : 18,
+                                ),
+                                child: Center(
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxWidth: 1240,
+                                    ),
+                                    child: AnimatedSwitcher(
                                       transitionBuilder: (child, animation) =>
                                           FadeTransition(
                                             opacity: animation,
@@ -645,16 +718,18 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                                           ),
                                         ),
                                       ),
-                                    )
-                                  : Verification(store: s),
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

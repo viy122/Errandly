@@ -20,6 +20,8 @@ if (gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = tr
     throw GradleException("Release signing is missing. Configure android/key.properties using key.properties.example; use a debug APK for local testing.")
 }
 
+val offlineDemoApk = providers.gradleProperty("ERRANDLY_OFFLINE_DEMO").orNull == "true"
+
 android {
     namespace = "com.example.errandly"
     compileSdk = flutter.compileSdkVersion
@@ -33,6 +35,8 @@ android {
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.example.errandly"
+        if (offlineDemoApk) applicationIdSuffix = ".demo"
+        manifestPlaceholders["errandlyAppLabel"] = if (offlineDemoApk) "Errandly Demo" else "Errandly"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

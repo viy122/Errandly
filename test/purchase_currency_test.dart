@@ -201,7 +201,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Purchase Reimbursement'), findsOneWidget);
-      expect(find.text('+₱45'), findsOneWidget);
+      expect(find.text('+₱45 PHP'), findsOneWidget);
       expect(find.text('+110 CY'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },

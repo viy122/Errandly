@@ -131,8 +131,7 @@ void main() {
     await tester.pumpWidget(ErrandlyApp(store: ErrandStore()..demo()));
     await tester.pumpAndSettle();
     final notifications = find.byTooltip('Notifications');
-    final avatar = find.text('BS').first;
-    for (final control in [notifications, avatar]) {
+    for (final control in [notifications]) {
       expect(tester.getTopLeft(control).dy, greaterThanOrEqualTo(48));
     }
 
@@ -142,7 +141,7 @@ void main() {
     expect(find.byType(BottomSheet), findsOneWidget);
     await tester.tap(find.byTooltip('Close notifications'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('BS').first);
+    await tester.tap(find.byKey(const ValueKey('nav-4')));
     await tester.pumpAndSettle();
     expect(find.byType(ProfilePage), findsOneWidget);
     expect(find.byType(Drawer), findsNothing);
@@ -167,7 +166,9 @@ void main() {
     for (final screen in screens) {
       await tester.pumpWidget(
         MaterialApp(
-          home: Scaffold(body: SingleChildScrollView(child: screen)),
+          home: screen is AuthForm || screen is Verification
+              ? screen
+              : Scaffold(body: SingleChildScrollView(child: screen)),
         ),
       );
       await tester.pumpAndSettle();
@@ -182,12 +183,12 @@ void main() {
     final store = ErrandStore();
     await tester.pumpWidget(ErrandlyApp(store: store));
     await demoLogin(tester, store, 'ben');
-    expect(find.text('Hey, Ben 👋'), findsOneWidget);
+    expect(find.text('Find Errands'), findsWidgets);
     expect(find.text('Buy 1 Yellow Pad'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
-  for (final width in [375.0, 768.0, 1440.0]) {
+  for (final width in [320.0, 375.0, 768.0, 1440.0]) {
     testWidgets('screens adapt to $width pixels without overflow', (
       tester,
     ) async {
@@ -218,7 +219,7 @@ void main() {
       for (final label
           in width >= 980
               ? ['My Errands', 'Wallet', 'Post an errand', 'Home']
-              : ['My Errands', 'Post an Errand', 'Wallet', 'Home']) {
+              : ['My Errands', 'Post an errand', 'Wallet', 'Home']) {
         await tester.tap(find.text(label).first);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: label);

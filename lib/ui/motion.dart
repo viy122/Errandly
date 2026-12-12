@@ -82,7 +82,7 @@ class _AsyncActionButtonState extends State<AsyncActionButton> {
                   ),
                 ),
                 const SizedBox(width: 10),
-                Text(widget.loadingLabel),
+                Flexible(child: Text(widget.loadingLabel)),
               ],
             )
           : Text(widget.label, key: const ValueKey('ready')),

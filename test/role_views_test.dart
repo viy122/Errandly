@@ -7,6 +7,9 @@ import 'package:errandly/ui/app.dart';
 import 'package:errandly/ui/details.dart';
 import 'package:errandly/ui/marketplace.dart';
 import 'package:errandly/ui/role_dashboard.dart';
+import 'package:errandly/ui/page_widgets.dart';
+
+import 'login_helpers.dart';
 
 Errand ownRequest(ErrandStore s) => Errand(
   id: 'own-request',
@@ -70,7 +73,7 @@ void main() {
       expect(find.text('Your live posts'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('nav-1')));
       await tester.pumpAndSettle();
-      expect(find.byType(ActiveJobsPage), findsOneWidget);
+      expect(find.byType(CompactErrandCard), findsOneWidget);
       expect(find.byType(MyErrands), findsOneWidget);
       expect(find.text(job.title), findsOneWidget);
       expect(find.text(request.title), findsNothing);
@@ -87,7 +90,7 @@ void main() {
       expect(find.text('Accept errand'), findsNothing);
       expect(s.currentId, 'ben');
       expect(s.wallet.available, balance);
-      final postButton = find.widgetWithText(FilledButton, 'Post an Errand');
+      final postButton = find.byKey(const ValueKey('home-post'));
       await tester.ensureVisible(postButton);
       await tester.pumpAndSettle();
       await tester.tap(postButton);
@@ -98,7 +101,7 @@ void main() {
       expect(find.byType(Marketplace), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('nav-1')));
       await tester.pumpAndSettle();
-      expect(find.byType(ActiveJobsPage), findsOneWidget);
+      expect(find.byType(CompactErrandCard), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });
@@ -127,36 +130,19 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.ensureVisible(
-      find.widgetWithText(ChoiceChip, 'Awaiting Payment (1)'),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Awaiting Payment (1)'));
-    await tester.pumpAndSettle();
+    await selectErrandStatus(tester, 'Awaiting Payment');
     expect(find.text(job.title), findsOneWidget);
     expect(find.text(request.title), findsNothing);
     s.setMode(false);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(
-      find.widgetWithText(ChoiceChip, 'Awaiting Confirmation (1)'),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.widgetWithText(ChoiceChip, 'Awaiting Confirmation (1)'),
-    );
-    await tester.pumpAndSettle();
+    await selectErrandStatus(tester, 'Awaiting Confirmation');
     expect(find.text(request.title), findsOneWidget);
     expect(find.text(job.title), findsNothing);
     request.status = ErrandStatus.completed;
     job.status = ErrandStatus.completed;
     s.refresh();
     await tester.pumpAndSettle();
-    await tester.ensureVisible(
-      find.widgetWithText(ChoiceChip, 'Completed (1)'),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Completed (1)'));
-    await tester.pumpAndSettle();
+    await selectErrandStatus(tester, 'Completed');
     expect(find.text(request.title), findsOneWidget);
     expect(find.text(job.title), findsNothing);
     expect(tester.takeException(), isNull);
@@ -191,9 +177,11 @@ void main() {
       await tester.tap(find.text('This mode'));
       s.setMode(false);
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(FilledButton, 'Top up'), findsOneWidget);
       expect(find.text('Refund'), findsOneWidget);
       expect(find.text('Runner Earnings'), findsNothing);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(FilledButton, 'Top up'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -213,7 +201,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('YOUR JOB'), findsOneWidget);
+      expect(find.text('YOUR JOB'), findsNothing);
+      expect(find.byKey(const ValueKey('runner-current-stage')), findsOneWidget);
       expect(find.text('Start Errand'), findsOneWidget);
       expect(find.text('Cancel errand'), findsNothing);
       expect(find.text('View as Anna'), findsNothing);

@@ -266,6 +266,7 @@ class _WalletTopUpState extends State<WalletTopUp> {
                   child: Column(
                     children: [
                       infoRow('Processing fee (test mode)', '₱0'),
+                      infoRow('Minimum top up', '₱100'),
                       infoRow('You pay in pesos', '₱${money(pesos)}'),
                       infoRow(
                         'Coins added to wallet',

@@ -123,7 +123,7 @@ class ErrandStore extends ChangeNotifier {
       await _perform('health');
       if (api!.token != null) {
         await _perform('state');
-        runnerMode = preferences.roleFor(currentId) ?? currentId == 'ben';
+        runnerMode = preferences.roleFor(currentId) ?? false;
         notifyListeners();
       }
     });
@@ -343,7 +343,7 @@ class ErrandStore extends ChangeNotifier {
       blocked = {};
   String? currentId;
   String? preferredRunnerId;
-  bool runnerMode = true;
+  bool runnerMode = false;
   String browseArea = 'All locations';
   List<String> get areaOptions => [
     'All locations',
@@ -370,6 +370,39 @@ class ErrandStore extends ChangeNotifier {
       errands.where((e) => e.ownerId == currentId).toList();
   List<Errand> get jobs =>
       errands.where((e) => e.runnerId == currentId).toList();
+
+  /// UI mode filters activity; authorization remains tied to identity/participants.
+  List<Review> reviewsForUser(String id, {required bool runner}) {
+    final ids = errands
+        .where((errand) => (runner ? errand.runnerId : errand.ownerId) == id)
+        .map((errand) => errand.id)
+        .toSet();
+    return reviews
+        .where((review) => review.toId == id && ids.contains(review.errandId))
+        .toList();
+  }
+
+  int completedForUser(String id, {required bool runner}) => errands
+      .where(
+        (errand) =>
+            (runner ? errand.runnerId : errand.ownerId) == id &&
+            errand.status == ErrandStatus.completed,
+      )
+      .length;
+  double? ratingForUser(String id, {required bool runner}) {
+    final received = reviewsForUser(id, runner: runner);
+    return received.isEmpty
+        ? null
+        : received.fold<double>(0, (sum, review) => sum + review.stars) /
+              received.length;
+  }
+
+  List<Review> get reviewsInMode =>
+      currentId == null ? [] : reviewsForUser(currentId!, runner: runnerMode);
+  int get completedInMode =>
+      currentId == null ? 0 : completedForUser(currentId!, runner: runnerMode);
+  double? get ratingInMode =>
+      currentId == null ? null : ratingForUser(currentId!, runner: runnerMode);
   List<Errand> get activeJobs => jobs.where((e) => !e.terminal).toList();
   List<Errand> get runnerOpportunities =>
       available.where((e) => e.ownerId != currentId).toList();
@@ -463,7 +496,7 @@ class ErrandStore extends ChangeNotifier {
         preferences.setRole(id, runner).catchError((_) {
           if (!_disposed) {
             connectionError =
-                'Your role changed, but could not be saved on this device.';
+                'Your mode changed, but could not be saved on this device.';
             notifyListeners();
           }
         }),
@@ -480,7 +513,7 @@ class ErrandStore extends ChangeNotifier {
       }).then((_) async {
         _resetBrowseLocation();
         await preferences.load();
-        runnerMode = preferences.roleFor(currentId) ?? currentId == 'ben';
+        runnerMode = preferences.roleFor(currentId) ?? false;
         notifyListeners();
       });
     }
@@ -494,7 +527,7 @@ class ErrandStore extends ChangeNotifier {
     }
     currentId = found.first.id;
     _resetBrowseLocation();
-    runnerMode = preferences.roleFor(currentId) ?? currentId == 'ben';
+    runnerMode = preferences.roleFor(currentId) ?? false;
     expireDue();
     notifyListeners();
   }
@@ -525,7 +558,7 @@ class ErrandStore extends ChangeNotifier {
       return _perform('register', {
         'profile': profileJson(student),
         'password': student.password,
-      });
+      }).then((_) => setMode(false));
     }
     if (users.values.any(
       (u) => u.email.toLowerCase() == student.email.toLowerCase(),
@@ -536,7 +569,7 @@ class ErrandStore extends ChangeNotifier {
     wallets[student.id] = Wallet(0);
     _welcomeEligible.add(student.id);
     currentId = student.id;
-    notifyListeners();
+    setMode(false);
   }
 
   FutureOr<void> verify() {

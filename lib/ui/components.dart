@@ -4,16 +4,18 @@ import 'package:flutter/material.dart';
 
 import '../models/entities.dart';
 import 'surface_motion.dart';
+import 'design_tokens.dart';
+import 'design_components.dart';
 
-const teal = Color(0xFF315F4B);
-const forest = Color(0xFF234D3D);
-const lime = Color(0xFFD8EF8C);
-const ink = Color(0xFF202D26);
-const muted = Color(0xFF647166);
-const canvas = Color(0xFFF6F8F2);
-const pale = Color(0xFFEDF3DD);
-const line = Color(0xFFE0E7DC);
-const amber = Color(0xFFF2B544);
+const teal = AppColors.primary;
+const forest = AppColors.ink;
+const lime = AppColors.accent;
+const ink = AppColors.ink;
+const muted = AppColors.muted;
+const canvas = AppColors.background;
+const pale = AppColors.sage;
+const line = AppColors.border;
+const amber = AppColors.amber;
 
 void toast(BuildContext context, String text) {
   final messenger = ScaffoldMessenger.of(context);
@@ -39,16 +41,23 @@ Future<bool> attempt(
   }
 }
 
-Future<T?> sheet<T>(BuildContext context, Widget child) {
+Future<T?> sheet<T>(
+  BuildContext context,
+  Widget child, {
+  bool showDragHandle = true,
+  Color backgroundColor = Colors.white,
+}) {
   if (MediaQuery.sizeOf(context).width < 650) {
     return showModalBottomSheet<T>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      showDragHandle: true,
-      backgroundColor: Colors.white,
+      showDragHandle: showDragHandle,
+      backgroundColor: backgroundColor,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppSize.radius),
+        ),
       ),
       builder: (context) {
         final keyboard = MediaQuery.viewInsetsOf(context).bottom;
@@ -148,7 +157,7 @@ class Panel extends StatelessWidget {
   const Panel({
     super.key,
     required this.child,
-    this.padding = 22,
+    this.padding = AppSpace.lg,
     this.color = Colors.white,
     this.interactive = false,
   });
@@ -158,22 +167,7 @@ class Panel extends StatelessWidget {
   final Color color;
   @override
   Widget build(BuildContext context) {
-    final surface = Container(
-      padding: EdgeInsets.all(padding),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: line),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x08234D3D),
-            blurRadius: 22,
-            offset: Offset(0, 7),
-          ),
-        ],
-      ),
-      child: Material(type: MaterialType.transparency, child: child),
-    );
+    final surface = AppSurface(padding: padding, color: color, child: child);
     return interactive ? SurfaceMotion(child: surface) : surface;
   }
 }
@@ -284,6 +278,9 @@ class PageTitle extends StatelessWidget {
             .dependOnInheritedWidgetOfExactType<PageHeadingScope>()
             ?.compact ??
         false;
+    if (compact && subtitle.isEmpty && trailing == null) {
+      return const SizedBox.shrink();
+    }
     return Padding(
       padding: EdgeInsets.only(bottom: compact ? 16 : 24),
       child: Row(
@@ -292,21 +289,13 @@ class PageTitle extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (!compact)
+                if (!compact) Text(title, style: AppText.heading),
+                if (!compact && subtitle.isNotEmpty) const SizedBox(height: 6),
+                if (subtitle.isNotEmpty)
                   Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 26,
-                      height: 1.2,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -.5,
-                    ),
+                    subtitle,
+                    style: const TextStyle(color: muted, fontSize: 13),
                   ),
-                if (!compact) const SizedBox(height: 6),
-                Text(
-                  subtitle,
-                  style: const TextStyle(color: muted, fontSize: 13),
-                ),
               ],
             ),
           ),
@@ -317,39 +306,13 @@ class PageTitle extends StatelessWidget {
   }
 }
 
-class Empty extends StatelessWidget {
+class Empty extends AppEmptyState {
   const Empty(
-    this.title,
-    this.description, {
+    super.title,
+    super.message, {
     super.key,
-    this.icon = Icons.inbox_outlined,
+    super.icon = Icons.inbox_outlined,
   });
-  final String title, description;
-  final IconData icon;
-  @override
-  Widget build(BuildContext context) => Panel(
-    child: Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 28),
-        child: Column(
-          children: [
-            Icon(icon, size: 42, color: teal),
-            const SizedBox(height: 14),
-            Text(
-              title,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              description,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: muted),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
 }
 
 /// Keeps validation actionable even when the submit button is far below it.
@@ -495,10 +458,14 @@ Widget infoRow(String label, String value, {bool strong = false}) => Padding(
     ],
   ),
 );
-Widget note(String text, {IconData icon = Icons.shield_outlined}) => Container(
+Widget note(
+  String text, {
+  IconData icon = Icons.shield_outlined,
+  Color backgroundColor = pale,
+}) => Container(
   padding: const EdgeInsets.all(14),
   decoration: BoxDecoration(
-    color: pale,
+    color: backgroundColor,
     borderRadius: BorderRadius.circular(10),
     border: Border.all(color: teal.withValues(alpha: .22)),
   ),

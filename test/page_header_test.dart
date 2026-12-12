@@ -1,7 +1,7 @@
 import 'package:errandly/state/errand_store.dart';
 import 'package:errandly/ui/app.dart';
 import 'package:errandly/ui/account.dart';
-import 'package:errandly/ui/mobile_header.dart';
+import 'package:errandly/ui/runner_widgets.dart';
 import 'package:errandly/ui/page_header.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,24 +15,24 @@ void main() {
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
-        final store = ErrandStore()..demo('anna');
+        final store = ErrandStore()..demo('ben');
         addTearDown(store.dispose);
         await tester.pumpWidget(ErrandlyApp(store: store));
         await tester.pumpAndSettle();
-        expect(find.byType(MobileHeader), findsOneWidget);
-        final homeHeight = tester.getSize(find.byType(MobileHeader)).height;
-        for (final page in [1, 3, 4, 2]) {
+        expect(find.byType(RunnerFindHeader), findsOneWidget);
+        final homeHeight = tester.getSize(find.byType(RunnerFindHeader)).height;
+        for (final page in [1, 5, 3, 4]) {
           await tester.tap(find.byKey(ValueKey('nav-$page')));
           await tester.pumpAndSettle();
-          expect(find.byType(MobileHeader), findsNothing);
+          expect(find.byType(RunnerFindHeader), findsNothing);
           expect(find.byType(SectionPageHeader), findsOneWidget);
           expect(
             tester.getSize(find.byType(SectionPageHeader)).height,
             lessThan(homeHeight),
           );
-          expect(find.text('Wallet balance'), findsNothing);
+          if (page != 3) expect(find.text('Wallet balance'), findsNothing);
         }
-        await tester.tap(find.byTooltip('Back to My Errands'));
+        await tester.tap(find.byKey(const ValueKey('nav-1')));
         await tester.pumpAndSettle();
         expect(find.text('My Errands'), findsWidgets);
         await tester.tap(find.byTooltip('Notifications'));
@@ -42,7 +42,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('nav-0')));
         await tester.pumpAndSettle();
-        expect(find.byType(MobileHeader), findsOneWidget);
+        expect(find.byType(RunnerFindHeader), findsOneWidget);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
       },

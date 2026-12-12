@@ -4,319 +4,16 @@ import '../models/entities.dart';
 import '../models/wallet_rates.dart';
 import '../state/errand_store.dart';
 import 'components.dart';
-import 'wallet_surface.dart';
-import 'intro.dart';
 import 'details.dart';
 import 'wallet_top_up.dart';
-import 'transaction_receipt.dart';
 import 'notification_settings.dart';
 import 'onboarding.dart';
+import 'page_widgets.dart';
+import 'requester_home.dart';
+import 'theme.dart';
 
-class WalletPage extends StatefulWidget {
-  const WalletPage({super.key, required this.store});
-  final ErrandStore store;
-  @override
-  State<WalletPage> createState() => _WalletPageState();
-}
-
-class _WalletPageState extends State<WalletPage> {
-  bool allActivity = false;
-  @override
-  Widget build(BuildContext context) {
-    final s = widget.store;
-    final entries = s.transactions
-        .where(
-          (t) =>
-              t.userId == s.currentId &&
-              (allActivity ||
-                  t.currency == 'PRM' ||
-                  (s.runnerMode
-                          ? const {
-                              'Runner Earnings',
-                              'Purchase Reimbursement',
-                              'Cash Out',
-                              'Top Up',
-                            }
-                          : const {
-                              'Errand Payment',
-                              'Purchase Budget',
-                              'Purchase Funding',
-                              'Service Fee',
-                              'Refund',
-                              'Top Up',
-                            })
-                      .contains(t.type)),
-        )
-        .toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        PageTitle(
-          s.runnerMode
-              ? 'Your time. Your earnings.'
-              : 'Your wallet. Your requests.',
-          s.runnerMode
-              ? 'Track your earnings and cash out your available balance.'
-              : 'Fund your requests, track secured payments, and see your refunds.',
-        ),
-        LayoutBuilder(
-          builder: (context, box) {
-            final balance = WalletSurface(
-              padding: const EdgeInsets.all(28),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'AVAILABLE BALANCE',
-                    style: TextStyle(
-                      color: Color(0xFFBBD8CD),
-                      fontSize: 10,
-                      letterSpacing: 1.5,
-                    ),
-                  ),
-                  const SizedBox(height: 13),
-                  Text(
-                    '${money(s.wallet.available)} CY',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 44,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -1,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Errandly Coins',
-                    style: TextStyle(color: Color(0xFFBBD8CD), fontSize: 12),
-                  ),
-                  const SizedBox(height: 26),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: [
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: lime,
-                          foregroundColor: forest,
-                        ),
-                        onPressed: () =>
-                            openWalletAction(context, s, cashout: s.runnerMode),
-                        icon: Icon(
-                          s.runnerMode ? Icons.north_east : Icons.add,
-                          size: 17,
-                        ),
-                        label: Text(s.runnerMode ? 'Cash out' : 'Top up'),
-                      ),
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          backgroundColor: Colors.transparent,
-                          side: const BorderSide(color: Color(0xFF78A798)),
-                        ),
-                        onPressed: () => openWalletAction(
-                          context,
-                          s,
-                          cashout: !s.runnerMode,
-                        ),
-                        icon: Icon(
-                          s.runnerMode ? Icons.add : Icons.north_east,
-                          size: 17,
-                        ),
-                        label: Text(s.runnerMode ? 'Top up' : 'Cash out'),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            );
-            final stats = Panel(
-              child: Column(
-                children: [
-                  if (s.runnerMode) ...[
-                    infoRow(
-                      'Peso value of withdrawable earnings',
-                      '₱${money(WalletRates.pesosForCashOut(s.wallet.withdrawable))}',
-                    ),
-                    infoRow('Pending earnings', '${money(s.pending)} CY'),
-                    infoRow(
-                      'Total earnings',
-                      '${money(s.wallet.totalEarnings)} CY',
-                    ),
-                    infoRow('Active jobs', '${s.activeJobs.length}'),
-                    infoRow(
-                      'Purchase reimbursements sent',
-                      '₱${money(s.reimbursements)}',
-                    ),
-                  ] else ...[
-                    infoRow(
-                      'Secured payments',
-                      '${money(s.securedPayments)} CY',
-                    ),
-                    infoRow(
-                      'Separate purchase funds secured',
-                      '₱${money(s.purchaseBudget)}',
-                    ),
-                    infoRow(
-                      'Coin refunds received',
-                      '${money(s.wallet.refunds)} CY',
-                    ),
-                    infoRow('Peso refunds sent', '₱${money(s.pesoRefunds)}'),
-                  ],
-                  const Divider(),
-                  infoRow(
-                    'Withdrawable earnings',
-                    '${money(s.wallet.withdrawable)} CY',
-                  ),
-                  infoRow(
-                    'Promo credits (service fees only)',
-                    '${money(s.wallet.activePromo)} credits',
-                  ),
-                  if (s.wallet.promoExpiresAt != null &&
-                      s.wallet.activePromo > 0)
-                    Text(
-                      'Promo expires ${s.wallet.promoExpiresAt!.month}/${s.wallet.promoExpiresAt!.day}/${s.wallet.promoExpiresAt!.year}. Max 5 credits per errand.',
-                      style: const TextStyle(color: muted, fontSize: 11),
-                    ),
-                  Text(
-                    'Top-ups and promo credits cannot be cashed out. Existing unclassified balances remain spendable.',
-                    style: const TextStyle(color: muted, fontSize: 11),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    s.runnerMode
-                        ? 'Coin earnings become available after confirmation. Purchase reimbursements are separate simulated peso transfers; they do not enter your coin balance.'
-                        : 'Coins secure runner payment and service fees. Purchase funds are secured separately in pesos; unused pesos are refunded through a simulated transfer.',
-                    style: TextStyle(color: muted, fontSize: 11, height: 1.6),
-                  ),
-                ],
-              ),
-            );
-            return box.maxWidth > 720
-                ? Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: balance),
-                      const SizedBox(width: 20),
-                      Expanded(child: stats),
-                    ],
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [balance, const SizedBox(height: 18), stats],
-                  );
-          },
-        ),
-        const SizedBox(height: 20),
-        note(
-          '1 CY = ₱1. Minimum top-up and cash-out: ₱100. Service fee: 10% of runner fee, minimum 5 CY; purchase budget stays separate. Processing fee is ₱0 in test mode. Live provider fees will be shown before confirmation. Welcome reward: 5 promo credits for the first 200 eligible verified new accounts, valid for 30 days. Transactions are simulated.',
-          icon: Icons.swap_horiz,
-        ),
-        const SizedBox(height: 28),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                allActivity
-                    ? 'All wallet activity'
-                    : s.runnerMode
-                    ? 'Earnings history'
-                    : 'Payment & refund history',
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-            TextButton(
-              onPressed: () => setState(() => allActivity = !allActivity),
-              child: Text(allActivity ? 'This mode' : 'All activity'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Text(
-          s.runnerMode
-              ? 'Your balance is shared across both modes. Use All activity to see payments and refunds too.'
-              : 'Your balance is shared across both modes. Purchase and service-fee rows allocate already secured funds; they do not deduct your balance twice.',
-          style: const TextStyle(fontSize: 11, color: muted, height: 1.5),
-        ),
-        const SizedBox(height: 16),
-        if (entries.isEmpty)
-          const Empty(
-            'A fresh start',
-            'Your top-ups, earnings and payments will appear here.',
-          ),
-        for (final t in entries)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: InkWell(
-              key: ValueKey('receipt-${t.id}'),
-              borderRadius: BorderRadius.circular(16),
-              onTap: () =>
-                  sheet(context, TransactionReceipt(store: s, entry: t)),
-              child: Panel(
-                padding: 16,
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(11),
-                      decoration: BoxDecoration(
-                        color: t.amount > 0 ? pale : canvas,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(
-                        t.amount > 0 ? Icons.south_west : Icons.north_east,
-                        color: teal,
-                        size: 18,
-                      ),
-                    ),
-                    const SizedBox(width: 13),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            t.type,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13,
-                            ),
-                          ),
-                          const SizedBox(height: 5),
-                          Text(
-                            '${t.date.month}/${t.date.day} · ${timeLabel(t.date)} · ${t.note}',
-                            style: const TextStyle(color: muted, fontSize: 10),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          '${t.amount > 0 ? '+' : '−'}${t.currency == 'PHP' ? '₱${money(t.amount.abs())}' : '${money(t.amount.abs())} ${t.currency == 'PRM' ? 'credits' : 'CY'}'}',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: t.amount > 0 ? teal : ink,
-                          ),
-                        ),
-                        const SizedBox(height: 5),
-                        Text(
-                          t.status,
-                          style: const TextStyle(color: muted, fontSize: 10),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
+export 'wallet_page.dart';
+export 'safety_page.dart';
 
 Future<void> openWalletAction(
   BuildContext context,
@@ -324,14 +21,23 @@ Future<void> openWalletAction(
   bool cashout = false,
 }) async {
   if (cashout) {
-    await sheet(context, WalletAction(store: store, cashout: true));
+    await sheet(
+      context,
+      Theme(
+        data: errandlyPageTheme(),
+        child: WalletAction(store: store, cashout: true),
+      ),
+    );
     return;
   }
   await Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => Scaffold(
-        backgroundColor: Colors.white,
-        body: SafeArea(child: WalletAction(store: store)),
+      builder: (_) => Theme(
+        data: errandlyPageTheme(),
+        child: Scaffold(
+          backgroundColor: Colors.white,
+          body: SafeArea(child: WalletAction(store: store)),
+        ),
       ),
     ),
   );
@@ -389,6 +95,7 @@ class _WalletActionState extends State<WalletAction> {
             field('GCash number', phone, type: TextInputType.phone),
           ],
           infoRow('Processing fee (test mode)', '₱0'),
+          infoRow('Minimum cash out', '100 CY (₱100)'),
           infoRow('Cash out', '${money(coins)} CY'),
           infoRow(
             'You receive in pesos',
@@ -604,24 +311,66 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
-  String tab = 'Posts';
+  late bool runner;
+  late String tab;
+  @override
+  void initState() {
+    super.initState();
+    runner = widget.store.runnerMode;
+    tab = runner ? 'Completed' : 'Posts';
+  }
+
+  @override
+  void didUpdateWidget(covariant ProfilePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (runner != widget.store.runnerMode) {
+      runner = widget.store.runnerMode;
+      tab = runner ? 'Completed' : 'Posts';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = widget.store, u = s.user;
-    final reviewList = s.reviews.where((r) => r.toId == u.id).toList();
+    final reviews = s.reviewsInMode;
+    final rating = s.ratingInMode;
+    final modeLabel = runner ? 'Runner' : 'Requester';
+    final errands = profileErrands(s, tab);
+    final count = tab == 'Reviews' ? reviews.length : errands.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const PageTitle('My profile', 'Your community starts with you.'),
-        Panel(
-          color: const Color(0xFFFAFCF6),
+        const PageTitle('My profile', ''),
+        HomeSurface(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Avatar(u, size: 60),
-                  const SizedBox(width: 14),
+                  Container(
+                    width: 64,
+                    height: 64,
+                    padding: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      color: homeSage,
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: CircleAvatar(
+                      backgroundColor: Colors.white,
+                      foregroundColor: homeInk,
+                      child: u.photo
+                          ? const Icon(Icons.face_outlined)
+                          : Text(
+                              u.initials,
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -630,15 +379,16 @@ class _ProfilePageState extends State<ProfilePage> {
                           u.name,
                           style: const TextStyle(
                             fontSize: 21,
-                            height: 1.2,
-                            fontWeight: FontWeight.w800,
+                            height: 1.3,
+                            fontWeight: FontWeight.w600,
+                            color: homeInk,
                           ),
                         ),
-                        const SizedBox(height: 7),
-                        Tag(
+                        const SizedBox(height: 8),
+                        StatusPill(
                           u.verified ? 'Verified User' : 'Verification pending',
                           icon: u.verified
-                              ? Icons.verified
+                              ? Icons.verified_outlined
                               : Icons.shield_outlined,
                         ),
                       ],
@@ -647,52 +397,57 @@ class _ProfilePageState extends State<ProfilePage> {
                 ],
               ),
               const SizedBox(height: 14),
-              Text(
-                u.bio,
-                style: const TextStyle(color: muted, fontSize: 12, height: 1.6),
-              ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 16,
-                runSpacing: 8,
-                children: [
-                  Text(
-                    '${u.rating.toStringAsFixed(1)} ★ · ${reviewList.length} reviews',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: forest,
-                    ),
-                  ),
-                  Text(
-                    '${u.completed} completed errands',
-                    style: const TextStyle(fontSize: 11, color: muted),
-                  ),
-                  const Text(
-                    'Member since 2026',
-                    style: TextStyle(fontSize: 11, color: muted),
-                  ),
-                ],
-              ),
-              const Divider(height: 26),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.location_on_outlined, size: 15, color: teal),
-                  const SizedBox(width: 5),
+                  const Icon(
+                    Icons.location_on_outlined,
+                    size: 18,
+                    color: homeGreen,
+                  ),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       u.location,
-                      style: const TextStyle(color: muted, fontSize: 11),
+                      style: const TextStyle(fontSize: 12, color: homeMuted),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              if (u.bio.trim().isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  u.bio,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    height: 1.5,
+                    color: homeMuted,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 14,
+                runSpacing: 6,
+                children: [
+                  Text(
+                    rating == null
+                        ? 'No ${modeLabel.toLowerCase()} ratings yet'
+                        : '${rating.toStringAsFixed(1)} \u2605 \u00b7 ${reviews.length} ${modeLabel.toLowerCase()} reviews',
+                    style: const TextStyle(fontSize: 12, color: homeGreen),
+                  ),
+                  Text(
+                    '${s.completedInMode} completed ${runner ? 'jobs' : 'requests'}',
+                    style: const TextStyle(fontSize: 12, color: homeMuted),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
               Align(
                 alignment: Alignment.centerRight,
                 child: OutlinedButton.icon(
                   onPressed: () => sheet(context, EditProfile(store: s)),
-                  icon: const Icon(Icons.edit_outlined, size: 16),
+                  icon: const Icon(Icons.edit_outlined, size: 18),
                   label: const Text('Edit profile'),
                 ),
               ),
@@ -700,8 +455,8 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
         ),
         const SizedBox(height: 16),
-        Panel(
-          padding: 4,
+        HomeSurface(
+          padding: 0,
           child: Column(
             children: [
               for (final entry in [
@@ -723,113 +478,94 @@ class _ProfilePageState extends State<ProfilePage> {
               ])
                 ListTile(
                   key: ValueKey('profile-${entry.$1}'),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 3,
+                  ),
                   leading: Container(
                     padding: const EdgeInsets.all(9),
                     decoration: BoxDecoration(
-                      color: pale,
-                      borderRadius: BorderRadius.circular(12),
+                      color: homeSage,
+                      borderRadius: BorderRadius.circular(11),
                     ),
-                    child: Icon(entry.$2, color: forest, size: 19),
+                    child: Icon(entry.$2, color: homeGreen, size: 19),
                   ),
                   title: Text(
                     entry.$1,
                     style: const TextStyle(
                       fontSize: 13,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
-                  trailing: const Icon(Icons.chevron_right, size: 18),
+                  trailing: const Icon(
+                    Icons.chevron_right,
+                    size: 18,
+                    color: homeGreen,
+                  ),
                   onTap: entry.$3,
                 ),
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        const SizedBox(height: 22),
-        Wrap(
-          spacing: 8,
-          children: ['Posts', 'Completed', 'Reviews']
-              .map(
-                (v) => ChoiceChip(
-                  label: Text(v),
-                  selected: tab == v,
-                  onSelected: (_) => setState(() => tab = v),
-                ),
-              )
-              .toList(),
-        ),
-        const SizedBox(height: 18),
-        if (tab == 'Reviews') ...[
-          if (reviewList.isEmpty)
-            const Empty(
-              'Your story is just starting',
-              'Reviews from completed errands will appear here.',
-            ),
-          for (final r in reviewList)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Panel(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${s.users[r.fromId]!.name} · ${r.stars} ★',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(r.text),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: r.scores.entries
-                          .map(
-                            (v) => Tag('${v.key} ${v.value}/5', color: muted),
-                          )
-                          .toList(),
-                    ),
-                  ],
-                ),
+        const SizedBox(height: 20),
+        PageFilterRow(
+          children: [
+            for (final value
+                in runner
+                    ? ['Completed', 'Reviews', 'Posts']
+                    : ['Posts', 'Completed', 'Reviews'])
+              ChoiceChip(
+                label: Text(value),
+                selected: tab == value,
+                showCheckmark: false,
+                onSelected: (_) => setState(() => tab = value),
               ),
-            ),
-        ] else ...[
-          for (final e in s.mine.where(
-            (e) => tab == 'Posts'
-                ? e.ownerId == s.currentId
-                : e.status == ErrandStatus.completed,
-          ))
+          ],
+        ),
+        const SizedBox(height: 14),
+        if (count == 0)
+          PageEmptyState(
+            tab == 'Reviews' ? 'No reviews yet' : 'No ${tab.toLowerCase()} yet',
+            tab == 'Reviews'
+                ? 'Reviews from completed errands will appear here.'
+                : 'Your errands will appear here.',
+            icon: tab == 'Reviews'
+                ? Icons.reviews_outlined
+                : Icons.assignment_outlined,
+          ),
+        if (tab == 'Reviews') ...[
+          for (final review in reviews.take(4))
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: Panel(
-                padding: 5,
-                child: ListTile(
-                  leading: Icon(categoryIcon(e.category), color: teal),
-                  title: Text(e.title),
-                  subtitle: Text(e.label),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => openDetails(context, s, e),
-                ),
-              ),
+              child: ProfileReviewCard(store: s, review: review),
             ),
-          if (s.mine
-              .where(
-                (e) => tab == 'Posts'
-                    ? e.ownerId == s.currentId
-                    : e.status == ErrandStatus.completed,
-              )
-              .isEmpty)
-            const Empty(
-              'Nothing here just yet',
-              'Your errands will appear here.',
+        ] else ...[
+          for (final errand in errands.take(4))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: ProfileErrandCard(store: s, errand: errand),
             ),
         ],
-        const SizedBox(height: 24),
-        Panel(
+        if (count > 4)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              key: const ValueKey('profile-view-all'),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ProfileActivityPage(store: s, tab: tab),
+                ),
+              ),
+              child: Text('View all ($count)'),
+            ),
+          ),
+        const SizedBox(height: 14),
+        HomeSurface(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
-                'Your privacy, your choice',
+                'Privacy',
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 8),
@@ -863,25 +599,138 @@ class _ProfilePageState extends State<ProfilePage> {
             ],
           ),
         ),
-        const SizedBox(height: 20),
+
+        const SizedBox(height: 12),
         TextButton.icon(
           onPressed: () => openGuide(context),
           icon: const Icon(Icons.auto_stories_outlined, size: 18),
           label: const Text('How Errandly works'),
         ),
         TextButton.icon(
-          onPressed: () => replayIntro(context),
-          icon: const Icon(Icons.play_circle_outline, size: 18),
-          label: const Text('Replay Errandly intro'),
-        ),
-        TextButton.icon(
           onPressed: () => attempt(context, s.logout),
           icon: const Icon(Icons.logout, size: 18),
           label: const Text('Log out'),
         ),
+        const SizedBox(height: 16),
       ],
     );
   }
+}
+
+List<Errand> profileErrands(ErrandStore store, String tab) =>
+    store.currentId == null
+    ? []
+    : (tab == 'Posts'
+              ? store.requests
+              : store.runnerMode
+              ? store.jobs
+              : store.requests)
+          .where(
+            (errand) => tab == 'Posts'
+                ? errand.ownerId == store.currentId
+                : errand.status == ErrandStatus.completed,
+          )
+          .toList();
+
+class ProfileErrandCard extends StatelessWidget {
+  const ProfileErrandCard({
+    super.key,
+    required this.store,
+    required this.errand,
+  });
+  final ErrandStore store;
+  final Errand errand;
+  @override
+  Widget build(BuildContext context) => HomeSurface(
+    key: ValueKey('profile-errand-${errand.id}'),
+    onTap: () => openDetails(context, store, errand),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(categoryIcon(errand.category), color: homeGreen, size: 22),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                errand.title,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                errand.label,
+                style: const TextStyle(fontSize: 11, color: homeMuted),
+              ),
+            ],
+          ),
+        ),
+        const Icon(Icons.chevron_right, size: 18, color: homeGreen),
+      ],
+    ),
+  );
+}
+
+class ProfileReviewCard extends StatelessWidget {
+  const ProfileReviewCard({
+    super.key,
+    required this.store,
+    required this.review,
+  });
+  final ErrandStore store;
+  final Review review;
+  @override
+  Widget build(BuildContext context) => HomeSurface(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '${store.users[review.fromId]?.name ?? 'Member'} \u00b7 ${review.stars} \u2605',
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 8),
+        Text(review.text, style: const TextStyle(fontSize: 13)),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final score in review.scores.entries)
+              StatusPill('${score.key} ${score.value}/5'),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+class ProfileActivityPage extends StatelessWidget {
+  const ProfileActivityPage({
+    super.key,
+    required this.store,
+    required this.tab,
+  });
+  final ErrandStore store;
+  final String tab;
+  @override
+  Widget build(BuildContext context) => tab == 'Reviews'
+      ? ActivityListPage<Review>(
+          title: 'All reviews',
+          listenable: store,
+          items: () => store.reviewsInMode,
+          itemBuilder: (_, review) =>
+              ProfileReviewCard(store: store, review: review),
+        )
+      : ActivityListPage<Errand>(
+          title: 'All ${tab.toLowerCase()}',
+          listenable: store,
+          items: () => profileErrands(store, tab),
+          itemBuilder: (_, errand) =>
+              ProfileErrandCard(store: store, errand: errand),
+        );
 }
 
 class EditProfile extends StatefulWidget {
@@ -1171,209 +1020,4 @@ class MemberProfile extends StatelessWidget {
       ),
     );
   }
-}
-
-class SafetyPage extends StatelessWidget {
-  const SafetyPage({super.key, required this.store});
-  final ErrandStore store;
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      const PageTitle(
-        'A community that looks out for you',
-        'A few good habits. A safer community.',
-      ),
-      if (store.isSupport) ...[
-        const Text(
-          'Pending cancellation reviews',
-          style: TextStyle(fontWeight: FontWeight.w700),
-        ),
-        for (final e in store.errands.where((e) => e.cancellationPending))
-          ListTile(
-            title: Text(e.title),
-            subtitle: Text(e.cancellationReason ?? 'Cancellation requested'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => openDetails(context, store, e),
-          ),
-        const SizedBox(height: 20),
-      ],
-      const Panel(
-        color: pale,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Icons.shield_outlined, size: 38, color: teal),
-            SizedBox(height: 16),
-            Text(
-              'Near or far. Shared trust.',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
-            ),
-            SizedBox(height: 12),
-            Text(
-              'Never send money outside Errandly for an active transaction.\nMeet at safe, public, well-lit locations.\nShare your completion PIN only after receiving your item.',
-              style: TextStyle(color: teal, height: 1.8),
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(height: 20),
-      for (final row in [
-        (
-          'Verified users',
-          'Identity document, email and phone verification help our community know who they’re meeting.',
-        ),
-        (
-          'Transaction records',
-          'Every secured payment, status update and refund has a record in your wallet and tracker.',
-        ),
-        (
-          'Community guidelines',
-          'Be respectful. Be on time. Communicate changes. Do not accept unsafe or prohibited tasks.',
-        ),
-        (
-          'Local emergency support',
-          'If you need urgent help, contact your local emergency services or visit the nearest police or barangay office. This demo does not configure real emergency telephone numbers.',
-        ),
-      ])
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Panel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  row.$1,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 9),
-                Text(
-                  row.$2,
-                  style: const TextStyle(
-                    color: muted,
-                    height: 1.6,
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      const SizedBox(height: 12),
-      FilledButton.icon(
-        onPressed: () => reportDialog(context, store),
-        icon: const Icon(Icons.flag_outlined),
-        label: const Text('Report a user / problem'),
-      ),
-      const SizedBox(height: 22),
-      const Text(
-        'Block a user',
-        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
-      ),
-      const SizedBox(height: 10),
-      for (final u in store.users.values.where((u) => u.id != store.currentId))
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: Avatar(u, size: 32),
-          title: Text(u.name, style: const TextStyle(fontSize: 13)),
-          trailing: TextButton(
-            onPressed: () async {
-              final blocked = store.blocked.putIfAbsent(
-                store.currentId!,
-                () => {},
-              );
-              if (blocked.contains(u.id)) {
-                if (store.databaseBacked) {
-                  await attempt(context, () => store.block(u.id));
-                } else {
-                  blocked.remove(u.id);
-                  store.refresh();
-                }
-              } else {
-                await attempt(context, () => store.block(u.id));
-              }
-            },
-            child: Text(
-              (store.blocked[store.currentId] ?? {}).contains(u.id)
-                  ? 'Unblock'
-                  : 'Block',
-            ),
-          ),
-        ),
-      const SizedBox(height: 22),
-      const Text(
-        'Your reports',
-        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
-      ),
-      const SizedBox(height: 12),
-      if (!store.reports.any((r) => r.userId == store.currentId))
-        const Empty(
-          'No reports',
-          'We’re here when you need support.',
-          icon: Icons.shield_outlined,
-        ),
-      for (final r in store.reports.where((r) => r.userId == store.currentId))
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Panel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Tag(r.status.toUpperCase()),
-                const SizedBox(height: 12),
-                Text(
-                  r.reason,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  r.description,
-                  style: const TextStyle(color: muted, fontSize: 12),
-                ),
-                if (r.evidence)
-                  const Text(
-                    'Sample evidence attached',
-                    style: TextStyle(fontSize: 11, color: teal),
-                  ),
-                const SizedBox(height: 12),
-                if (r.reason.startsWith('Cancellation request:') &&
-                    r.errandId != null)
-                  TextButton(
-                    onPressed: () => openDetails(
-                      context,
-                      store,
-                      store.errands.firstWhere((e) => e.id == r.errandId),
-                    ),
-                    child: const Text('Open cancellation details'),
-                  )
-                else if (r.status != 'Resolved')
-                  TextButton(
-                    onPressed: () async {
-                      await attempt(
-                        context,
-                        () => store.reportStatus(
-                          r,
-                          r.status == 'Submitted' ? 'Under Review' : 'Resolved',
-                        ),
-                      );
-                    },
-                    child: Text(
-                      r.status == 'Submitted'
-                          ? 'Simulate support review'
-                          : 'Simulate resolved status',
-                    ),
-                  ),
-                const Text(
-                  'Support status is simulated. Resolution does not automatically move funds.',
-                  style: TextStyle(fontSize: 10, color: muted),
-                ),
-              ],
-            ),
-          ),
-        ),
-    ],
-  );
 }

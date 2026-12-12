@@ -156,7 +156,7 @@ void main() {
       expect(find.text('Near pickup'), findsOneWidget);
       expect(find.text('Distant pickup'), findsNothing);
       expect(find.text('Unpinned request'), findsNothing);
-      expect(find.text('Sort: Nearest to me'), findsOneWidget);
+      expect(find.text('Filters (1)'), findsOneWidget);
       await press(tester, find.byKey(const ValueKey('nearby-radius')));
       await press(tester, find.text('25 km').last);
       expect(find.text('Medium pickup'), findsOneWidget);

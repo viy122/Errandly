@@ -9,7 +9,7 @@ import 'package:errandly/ui/details.dart';
 import 'package:errandly/ui/marketplace.dart';
 import 'package:errandly/ui/notification_settings.dart';
 import 'package:errandly/ui/post_form.dart';
-import 'package:errandly/ui/role_dashboard.dart';
+import 'package:errandly/ui/page_widgets.dart';
 
 void main() {
   for (final width in [340.0, 1440.0]) {
@@ -47,12 +47,9 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('nav-1')));
       await tester.pumpAndSettle();
       expect(find.byType(MyErrands), findsOneWidget);
-      expect(find.byType(ActiveJobsPage), findsOneWidget);
+      expect(find.byType(CompactErrandCard), findsOneWidget);
       expect(find.text(job.title), findsOneWidget);
-      expect(
-        find.widgetWithText(ChoiceChip, 'Active Jobs (1)'),
-        findsOneWidget,
-      );
+      expect(find.text('Active Jobs (1)'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('nav-4')));
       await tester.pumpAndSettle();
@@ -77,8 +74,19 @@ void main() {
         expect(find.byType(ProfilePage), findsNothing);
         if (label == 'Saved errands') {
           expect(find.byType(Marketplace), findsOneWidget);
-          // Saved errands remains accessible after switching the view mode.
+          // Mode changes return to Home; saved errands stays accessible.
           s.setMode(false);
+          await tester.pumpAndSettle();
+          expect(
+            find.byKey(const ValueKey('dashboard-mode-switch')),
+            findsOneWidget,
+          );
+          await tester.tap(find.byKey(const ValueKey('nav-4')));
+          await tester.pumpAndSettle();
+          final saved = find.byKey(const ValueKey('profile-Saved errands'));
+          await tester.ensureVisible(saved);
+          await tester.pumpAndSettle();
+          await tester.tap(saved);
           await tester.pumpAndSettle();
           expect(find.text('Your saved errands'), findsOneWidget);
         } else if (label == 'Friends & favorites') {
@@ -93,7 +101,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('nav-1')));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Post an Errand'));
+      await tester.tap(find.byKey(const ValueKey('my-errands-post')));
       await tester.pumpAndSettle();
       expect(find.byType(PostForm), findsOneWidget);
       await tester.tap(find.byTooltip('Back to My Errands'));

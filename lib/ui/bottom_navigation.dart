@@ -1,6 +1,20 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
-import 'components.dart';
+import 'design_tokens.dart';
+
+const _sage = AppColors.sage;
+const _ink = AppColors.ink;
+const _green = AppColors.primary;
+const _muted = AppColors.muted;
+const _labelStyle = TextStyle(
+  inherit: false,
+  fontFamily: 'Poppins',
+  fontSize: 10,
+  height: 1.2,
+  fontWeight: FontWeight.w600,
+);
 
 class ErrandlyBottomNavigation extends StatelessWidget {
   const ErrandlyBottomNavigation({
@@ -30,41 +44,62 @@ class ErrandlyBottomNavigation extends StatelessWidget {
       Icons.account_balance_wallet_outlined,
       Icons.person_outline,
     ];
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: line)),
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x0D234D3D),
-            blurRadius: 24,
-            offset: Offset(0, -5),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 88,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < targets.length; i++)
-                Expanded(
-                  child: _NavDestination(
-                    key: ValueKey('destination-${targets[i]}'),
-                    target: targets[i],
-                    label: labels[i],
-                    icon: icons[i],
-                    selected: selected == targets[i],
-                    primary: i == 2,
-                    onTap: () => onNavigate(targets[i]),
-                  ),
-                ),
-            ],
+    // Reserve the raised button's full bounds in the Scaffold layout, rather
+    // than painting outside the bar where it could overlap content or miss taps.
+    final barTop = runnerMode ? 0.0 : 22.0;
+    final labelTop = barTop + 46;
+    return Stack(
+      children: [
+        Positioned.fill(
+          top: barTop,
+          child: const DecoratedBox(
+            key: ValueKey('navigation-bar-surface'),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: AppColors.border)),
+            ),
           ),
         ),
-      ),
+        SafeArea(
+          top: false,
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final itemWidth = box.maxWidth / targets.length;
+              var labelHeight = 12.0;
+              for (final label in labels) {
+                final painter = TextPainter(
+                  text: TextSpan(text: label, style: _labelStyle),
+                  textDirection: Directionality.of(context),
+                  textScaler: MediaQuery.textScalerOf(context),
+                )..layout(maxWidth: math.max(1, itemWidth - 8));
+                labelHeight = math.max(labelHeight, painter.height);
+                painter.dispose();
+              }
+              return SizedBox(
+                height: labelTop + labelHeight + 12,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < targets.length; i++)
+                      Expanded(
+                        child: _NavDestination(
+                          key: ValueKey('destination-${targets[i]}'),
+                          target: targets[i],
+                          label: labels[i],
+                          icon: icons[i],
+                          selected: selected == targets[i],
+                          post: targets[i] == 2,
+                          labelTop: labelTop,
+                          onTap: () => onNavigate(targets[i]),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }
@@ -76,13 +111,15 @@ class _NavDestination extends StatefulWidget {
     required this.label,
     required this.icon,
     required this.selected,
-    required this.primary,
+    required this.post,
+    required this.labelTop,
     required this.onTap,
   });
   final int target;
   final String label;
   final IconData icon;
-  final bool selected, primary;
+  final bool selected, post;
+  final double labelTop;
   final VoidCallback onTap;
   @override
   State<_NavDestination> createState() => _NavDestinationState();
@@ -90,107 +127,101 @@ class _NavDestination extends StatefulWidget {
 
 class _NavDestinationState extends State<_NavDestination> {
   bool pressed = false;
+  bool focused = false;
+
   @override
   Widget build(BuildContext context) {
-    final reduced = MediaQuery.disableAnimationsOf(context);
-    final duration = reduced
+    final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : const Duration(milliseconds: 220);
-    final active = widget.selected;
+        : const Duration(milliseconds: 160);
+    final foreground = widget.selected ? _ink : _muted;
     return Semantics(
       key: ValueKey('nav-${widget.target}'),
       button: true,
-      selected: active,
+      selected: widget.selected,
       label: widget.label,
       onTap: widget.onTap,
       excludeSemantics: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: widget.onTap,
-          onHighlightChanged: (value) => setState(() => pressed = value),
-          borderRadius: BorderRadius.circular(20),
-          splashColor: lime.withValues(alpha: .25),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AnimatedSlide(
-                offset: !reduced && widget.primary
-                    ? const Offset(0, -.07)
-                    : Offset.zero,
-                duration: duration,
-                child: AnimatedScale(
-                  scale: reduced
-                      ? 1
-                      : pressed
-                      ? .90
-                      : active && !widget.primary
-                      ? 1.08
-                      : 1,
-                  duration: duration,
-                  curve: Curves.easeOutBack,
-                  child: AnimatedContainer(
+      child: Padding(
+        padding: const EdgeInsets.all(2),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: widget.onTap,
+            onHighlightChanged: (value) => setState(() => pressed = value),
+            onFocusChange: (value) => setState(() => focused = value),
+            borderRadius: BorderRadius.circular(16),
+            focusColor: Colors.transparent,
+            hoverColor: _sage,
+            highlightColor: _sage,
+            splashColor: _green.withValues(alpha: .12),
+            child: DecoratedBox(
+              key: ValueKey('nav-focus-${widget.target}'),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: focused ? _green : Colors.transparent,
+                  width: 2,
+                ),
+              ),
+              child: Column(
+                children: [
+                  SizedBox(height: widget.post ? 2 : widget.labelTop - 44),
+                  AnimatedScale(
+                    scale: widget.post && pressed ? .96 : 1,
                     duration: duration,
-                    width: widget.primary ? 56 : 44,
-                    height: widget.primary ? 56 : 38,
-                    decoration: BoxDecoration(
-                      color: widget.primary
-                          ? (active ? forest : lime)
-                          : active
-                          ? pale
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(
-                        widget.primary ? 19 : 14,
-                      ),
-                      border: widget.primary
-                          ? Border.all(color: Colors.white, width: 4)
-                          : null,
-                      boxShadow: widget.primary
-                          ? [
-                              BoxShadow(
-                                color: forest.withValues(
-                                  alpha: pressed ? .06 : .15,
-                                ),
-                                blurRadius: pressed ? 5 : 14,
-                                offset: const Offset(0, 4),
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: AnimatedRotation(
-                      turns: !reduced && pressed && widget.primary ? .035 : 0,
+                    child: AnimatedContainer(
+                      key: ValueKey('nav-icon-${widget.target}'),
                       duration: duration,
+                      width: widget.post ? 56 : 44,
+                      height: widget.post ? 56 : 38,
+                      decoration: BoxDecoration(
+                        color: widget.post
+                            ? _green
+                            : widget.selected
+                            ? _sage
+                            : Colors.transparent,
+                        shape: widget.post
+                            ? BoxShape.circle
+                            : BoxShape.rectangle,
+                        borderRadius: widget.post
+                            ? null
+                            : BorderRadius.circular(14),
+                        boxShadow: widget.post
+                            ? const [
+                                BoxShadow(
+                                  color: Color(0x302D5A49),
+                                  blurRadius: 14,
+                                  offset: Offset(0, 4),
+                                ),
+                              ]
+                            : null,
+                      ),
                       child: Icon(
                         widget.icon,
-                        size: widget.primary ? 27 : 22,
-                        color: widget.primary && active
-                            ? lime
-                            : active || widget.primary
-                            ? forest
-                            : muted,
+                        size: widget.post ? 28 : 22,
+                        color: widget.post ? Colors.white : foreground,
                       ),
                     ),
                   ),
-                ),
+                  SizedBox(height: widget.post ? widget.labelTop - 60 : 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    decoration: BoxDecoration(
+                      color: widget.post && widget.selected
+                          ? _sage
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      widget.label,
+                      textAlign: TextAlign.center,
+                      style: _labelStyle.copyWith(color: foreground),
+                    ),
+                  ),
+                ],
               ),
-              SizedBox(height: widget.primary ? 0 : 4),
-              AnimatedDefaultTextStyle(
-                duration: duration,
-                style: TextStyle(
-                  fontFamily: 'Manrope',
-                  fontSize: 10,
-                  height: 1.2,
-                  fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                  color: active ? forest : muted,
-                ),
-                child: Text(
-                  widget.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

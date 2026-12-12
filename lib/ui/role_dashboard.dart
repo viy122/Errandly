@@ -6,6 +6,8 @@ import '../state/errand_store.dart';
 import 'components.dart';
 import 'details.dart';
 import 'layout_widgets.dart';
+import 'requester_home.dart';
+import 'design_tokens.dart';
 
 String roleStage(Errand errand, bool runner) => switch (errand.status) {
   ErrandStatus.posted => 'Posted',
@@ -17,58 +19,55 @@ String roleStage(Errand errand, bool runner) => switch (errand.status) {
 };
 
 class RoleModeSwitch extends StatelessWidget {
-  const RoleModeSwitch({super.key, required this.store, this.light = false});
+  const RoleModeSwitch({super.key, required this.store, this.onChanged});
   final ErrandStore store;
-  final bool light;
+  final ValueChanged<bool>? onChanged;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(4),
-    decoration: BoxDecoration(
-      color: light ? forest : canvas,
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: light ? lime.withValues(alpha: .55) : line),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final runner in [false, true])
-          Expanded(
-            child: Semantics(
-              button: true,
-              selected: store.runnerMode == runner,
-              label: runner ? 'Runner Mode' : 'Requester Mode',
-              child: InkWell(
-                key: ValueKey(runner ? 'mode-runner' : 'mode-requester'),
-                onTap: () => store.setMode(runner),
-                borderRadius: BorderRadius.circular(8),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 9,
-                  ),
-                  decoration: BoxDecoration(
-                    color: store.runnerMode == runner
-                        ? (light ? lime : ink)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    runner ? 'Runner' : 'Requester',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: store.runnerMode == runner
-                          ? (light ? ink : Colors.white)
-                          : (light ? Colors.white : muted),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: store,
+    builder: (context, _) => Align(
+      alignment: Alignment.centerLeft,
+      child: SizedBox(
+        width: AppSize.onboardingWidth,
+        child: SegmentedButton<bool>(
+          key: const ValueKey('dashboard-mode-switch'),
+          expandedInsets: EdgeInsets.zero,
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(
+              value: false,
+              icon: Icon(Icons.shopping_bag_outlined),
+              label: Text('Requester', key: ValueKey('mode-requester')),
+            ),
+            ButtonSegment(
+              value: true,
+              icon: Icon(Icons.directions_run),
+              label: Text('Runner', key: ValueKey('mode-runner')),
+            ),
+          ],
+          selected: {store.runnerMode},
+          onSelectionChanged:
+              store.busy || store.currentId == null || !store.user.verified
+              ? null
+              : (values) => (onChanged ?? store.setMode)(values.single),
+          style: ButtonStyle(
+            minimumSize: const WidgetStatePropertyAll(
+              Size(0, AppSize.touchTarget),
+            ),
+            backgroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.selected)
+                  ? AppColors.primary
+                  : AppColors.surface,
+            ),
+            foregroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.selected)
+                  ? Colors.white
+                  : AppColors.ink,
             ),
           ),
-      ],
+        ),
+      ),
     ),
   );
 }
@@ -242,142 +241,86 @@ class RequesterDashboard extends StatelessWidget {
     required this.onPost,
     required this.onRequests,
     required this.onWallet,
+    required this.onMessages,
+    required this.onNotifications,
+    required this.onTrack,
+    this.onModeChanged,
   });
   final ErrandStore store;
-  final VoidCallback onPost, onRequests, onWallet;
+  final ValueChanged<bool>? onModeChanged;
+  final VoidCallback onPost, onRequests, onWallet, onMessages, onNotifications;
+  final ValueChanged<Errand> onTrack;
 
   @override
   Widget build(BuildContext context) {
-    final requests = store.requests;
-    final compact = MediaQuery.sizeOf(context).width < 980;
-    final active = requests.where((e) => !e.terminal).toList()
+    final active = store.requests.where((e) => !e.terminal).toList()
       ..sort((a, b) => b.status.index.compareTo(a.status.index));
-    int count(String stage) =>
-        requests.where((e) => roleStage(e, false) == stage).length;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (!compact)
-          PageTitle(
-            'Hey, ${store.user.firstName} 👋',
-            'Your requests. Your progress. A little help when you need it.',
-          ),
-        if (compact)
-          Panel(
-            padding: 16,
-            color: pale,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text(
-                  'Need a hand?',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 5),
-                const Text(
-                  'Post a request and follow your runner’s updates.',
-                  style: TextStyle(fontSize: 12, color: muted),
-                ),
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  onPressed: onPost,
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Post an Errand'),
-                ),
-              ],
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            RequesterHomeHeader(
+              store: store,
+              onMessages: onMessages,
+              onNotifications: onNotifications,
             ),
-          )
-        else
-          Panel(
-            color: pale,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            const SizedBox(height: 16),
+            RoleModeSwitch(store: store, onChanged: onModeChanged),
+            const SizedBox(height: 16),
+            RequesterWalletCard(
+              balance: store.wallet.available,
+              onTap: onWallet,
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              key: const ValueKey('home-post'),
+              onPressed: onPost,
+              icon: const Icon(Icons.add, size: 20),
+              label: const Text('Post an errand'),
+            ),
+            const SizedBox(height: 20),
+            Row(
               children: [
-                const Tag('REQUESTER DASHBOARD', icon: Icons.add_task_outlined),
-                const SizedBox(height: 16),
-                const Text(
-                  'Need a hand?\nLet someone help.',
-                  style: TextStyle(
-                    fontSize: 29,
-                    height: 1.15,
-                    fontWeight: FontWeight.w800,
+                const Expanded(
+                  child: Text(
+                    'Active requests',
+                    style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w600,
+                      color: homeInk,
+                    ),
                   ),
                 ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Post a request, follow your runner’s progress, and confirm when everything arrives.',
-                  style: TextStyle(color: muted, height: 1.6),
-                ),
-                const SizedBox(height: 18),
-                FilledButton.icon(
-                  onPressed: onPost,
-                  icon: const Icon(Icons.add),
-                  label: const Text('Post an Errand'),
+                TextButton(
+                  onPressed: onRequests,
+                  child: const Text('View all'),
                 ),
               ],
             ),
-          ),
-        const SizedBox(height: 18),
-        DashboardStats(
-          items: [
-            ('Posted', '${count('Posted')}'),
-            ('In Progress', '${count('In Progress')}'),
-            ('Awaiting Confirmation', '${count('Awaiting Confirmation')}'),
-          ],
-        ),
-        const SizedBox(height: 24),
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Your active requests',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+            const SizedBox(height: 12),
+            if (active.isEmpty)
+              const HomeSurface(
+                child: Text(
+                  'No active requests yet. Post an errand to get started.',
+                  style: TextStyle(color: homeMuted),
+                ),
               ),
-            ),
-            TextButton(onPressed: onRequests, child: const Text('View all')),
-          ],
-        ),
-        const SizedBox(height: 12),
-        if (active.isEmpty)
-          const Empty(
-            'No active requests',
-            'Post an errand and your runner’s updates will appear here.',
-          ),
-        for (final e in active.take(3)) ...[
-          ErrandSummaryCard(store: store, errand: e, runner: false),
-          const SizedBox(height: 12),
-        ],
-        const SizedBox(height: 12),
-        Panel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Your request wallet',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            for (final e in active) ...[
+              RequesterHomeCard(
+                key: ValueKey('home-request-${e.id}'),
+                store: store,
+                errand: e,
+                onTrack: () => onTrack(e),
               ),
               const SizedBox(height: 14),
-              infoRow(
-                'Available balance',
-                '${money(store.wallet.available)} CY',
-              ),
-              infoRow('Secured payments', '${money(store.securedPayments)} CY'),
-              infoRow(
-                'Separate peso purchase funds',
-                '₱${money(store.purchaseBudget)}',
-              ),
-              infoRow('Refunds received', '${money(store.wallet.refunds)} CY'),
-              infoRow('Peso refunds sent', '₱${money(store.pesoRefunds)}'),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: onWallet,
-                icon: const Icon(Icons.account_balance_wallet_outlined),
-                label: const Text('Manage wallet'),
-              ),
             ],
-          ),
+            const SizedBox(height: 16),
+          ],
         ),
-      ],
+      ),
     );
   }
 }

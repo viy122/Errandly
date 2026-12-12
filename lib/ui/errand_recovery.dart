@@ -10,9 +10,11 @@ class CancellationPanel extends StatelessWidget {
     super.key,
     required this.store,
     required this.errand,
+    this.backgroundColor = pale,
   });
   final ErrandStore store;
   final Errand errand;
+  final Color backgroundColor;
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +25,7 @@ class CancellationPanel extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 16),
       child: Panel(
-        color: pale,
+        color: backgroundColor,
         padding: 16,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

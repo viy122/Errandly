@@ -409,11 +409,11 @@ void main() {
     await tapVisible(tester, find.text('Log in'));
     expect(find.byType(AuthForm), findsOneWidget);
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'Email'),
+      find.byKey(const ValueKey('login-email')),
       'ben@example.com',
     );
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'Password'),
+      find.byKey(const ValueKey('login-password')),
       'demo123',
     );
     await tester.ensureVisible(find.text('Log in').last);

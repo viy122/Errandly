@@ -46,7 +46,7 @@ void main() {
         await tester.enterText(field, value);
       }
 
-      await press(find.text('Post an Errand'));
+      await press(find.byKey(const ValueKey('home-post')));
       await enter('Errand title', 'New request for a runner');
       await enter('Description', 'Deliver a sealed envelope.');
       await enter('Pickup address', 'Public pickup place');
@@ -73,8 +73,7 @@ void main() {
         find.widgetWithText(TextField, 'Search errands'),
         'no matching text',
       );
-      await press(find.byKey(const ValueKey('feed-category')));
-      await press(find.text('Printing').last);
+      await applyRunnerFilters(tester, category: 'Printing');
       await demoLogin(tester, s, 'ben');
       expect(s.currentId, 'ben');
       expect(s.runnerMode, isTrue);

@@ -207,7 +207,7 @@ void main() {
       await s.initialize();
       await tester.pumpWidget(ErrandlyApp(store: s));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Post an Errand').last);
+      await tester.tap(find.byKey(const ValueKey('home-post')));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.widgetWithText(TextFormField, 'Errand title'),
@@ -216,7 +216,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.text('Home').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Post an Errand').last);
+      await tester.tap(find.byKey(const ValueKey('home-post')));
       await tester.pumpAndSettle();
       expect(find.text('Deliver a sealed package'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
@@ -225,7 +225,7 @@ void main() {
       await refreshed.initialize();
       await tester.pumpWidget(ErrandlyApp(store: refreshed));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Post an Errand').last);
+      await tester.tap(find.byKey(const ValueKey('home-post')));
       await tester.pumpAndSettle();
       expect(find.byType(PostForm), findsOneWidget);
       expect(find.text('Deliver a sealed package'), findsOneWidget);

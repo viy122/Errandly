@@ -141,7 +141,13 @@ class PersonalPreferences extends ChangeNotifier {
     await _save();
   }
 
-  Future<void> setRole(String id, bool runner) async {
+  Future<void> setRole(String id, bool runner) {
+    // Keep the latest view available immediately, including quick sign-out/sign-in.
+    _roles[id] = runner;
+    return _persistRole(id, runner);
+  }
+
+  Future<void> _persistRole(String id, bool runner) async {
     await load();
     _roles[id] = runner;
     await _save();

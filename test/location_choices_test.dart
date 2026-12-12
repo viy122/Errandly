@@ -1,3 +1,5 @@
+import 'login_helpers.dart';
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -192,12 +194,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Sort: Newest'));
-    await tester.tap(find.text('Sort: Newest'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Nearest to me'));
-    await tester.pumpAndSettle();
-    expect(find.text('Sort: Newest'), findsOneWidget);
+    await applyRunnerFilters(tester, sort: 'Nearest to me');
+    expect(find.text('Filters'), findsOneWidget);
     expect(find.text('Location denied. Choose a map pin.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

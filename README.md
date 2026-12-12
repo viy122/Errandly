@@ -24,7 +24,7 @@ flutter run -d chrome --dart-define=API_URL=http://127.0.0.1/errandly/api/index.
 
 For Android emulator testing, use `10.0.2.2` instead of `127.0.0.1`. A physical phone needs your computer's LAN address. Android debug/profile builds permit the local HTTP API; release builds require an HTTPS backend. Configure the server's allowed `origins` for your Flutter web preview's exact scheme/host/port. The current release preview at port **8089** is allowed. On other ports, set the allowlist explicitly; the API does not use wildcard CORS.
 
-Publishing saves a shared MySQL listing that other runner accounts receive in their next feed refresh. Choose **Requester** or **Runner** on the login screen; the same account can use either role in separate sessions, and a requester cannot accept their own post. Runner mode shows a separate **Your live posts** preview. **Anna/Ben** demo-account selection is also on the login screen, under **Use demo accounts** (or **Continue as Demo User** from Welcome). There are no role or account switches in the signed-in header, feed or Profile. Log out through Profile to choose another role/account. Changing accounts resets area, search and category filters. Database connections use UTC for generated posting timestamps and API deadlines.
+Publishing saves a shared MySQL listing that other eligible users receive in their next feed refresh. Login and registration use a single account without role selection. Switch **Requester / Runner** below the dashboard greeting to update the dashboard and bottom navigation without signing out. Both modes share the same identity, wallet and ongoing errands; users cannot accept their own posts. New accounts start as Requester, and returning users restore their last mode on this device. **Continue as Demo User** opens Anna's existing account and restores its saved mode. Use credential login to access another account. Changing accounts resets browsing filters. Database connections use UTC for generated posting timestamps and API deadlines. See [account modes and backend limitations](docs/ACCOUNT_MODES.md).
 
 The runner feed has **Nearby** and **All locations** choices. Nearby requires an explicitly chosen location (device GPS or a selected map pin) and filters by straight-line distance to pickup: 10 km by default, with 5/10/25 km choices. It sorts the closest pickups first. A long delivery trip can still be nearby when its pickup is close. Posts without pickup pins remain visible in All locations, along with far-away posts; switching back keeps nearest ordering when a location is available. GPS denial or dismissal keeps the existing feed available. No location is requested at launch, and browse coordinates remain session-only. Selecting a city exits Nearby; changing accounts clears browse coordinates and radius settings. The posting form explains how a pickup pin makes the request discoverable in Nearby.
 
@@ -36,22 +36,43 @@ The API polls every 5 seconds while the app is in the foreground and refreshes i
 
 For an entirely disconnected fixture demo, use `--dart-define=DEMO_ONLY=true`. Tests use the in-memory store unless they explicitly construct the API-backed store.
 
+To build the **Errandly Demo** Android APK alongside the regular app, configure [release signing](docs/ANDROID_TESTING.md), then run from the project folder in PowerShell:
+
+```powershell
+$env:ORG_GRADLE_PROJECT_ERRANDLY_OFFLINE_DEMO = 'true'
+try {
+    flutter build apk --release --dart-define=DEMO_ONLY=true
+} finally {
+    Remove-Item Env:ORG_GRADLE_PROJECT_ERRANDLY_OFFLINE_DEMO
+}
+```
+
+Install `build/app/outputs/flutter-apk/app-release.apk`. Log in with `anna@example.com` or `ben@example.com`, both using `demo123`, or tap **Continue as Demo User**. The app uses bundled sample accounts and errands; changes reset when the app process restarts. Login and the sample feed work without a server or internet. Online map features still need a connection.
+
 ## Backend behavior
 
 - Registration and login use server-side password hashes and expiring bearer sessions; password hashes and passwords are never returned in profile responses.
 - Errand claims, payment holds, completion, refunds, and wallet updates run in database transactions with row locks. The server checks the authenticated owner or assigned runner, preventing duplicate claims, settlement and refunds.
 - The completion PIN is returned only to the requester. Chat messages, wallet details, notifications and support reports are limited to the relevant account. Phone/email visibility is enforced by the server.
 - Profiles, errands, progress, wallets, wallet entries, messages, notifications, reviews, reports, relationships and saved errands persist in MySQL.
-- Anna/Ben selection at login uses local demo sessions. Set `demo` to `false` or `ERRANDLY_DEMO=0` to disable demo login, simulated verification/payments, expiry controls and support resolution. Actual proof uploads remain available for authenticated participants. Demo API actions are restricted to loopback clients. Do not deploy with demo mode enabled.
+- The development demo entry opens Anna's existing account. Set `demo` to `false` or `ERRANDLY_DEMO=0` to disable demo login, simulated verification/payments, expiry controls and support resolution. Actual proof uploads remain available for authenticated participants. Demo API actions are restricted to loopback clients. Do not deploy with demo mode enabled.
 - This remains a development application. Real payment reconciliation, identity verification, file storage, password-reset email, production HTTPS/session hardening and abuse controls still need their corresponding services.
 
 ## Logo and opening intro
 
-The shared UI uses locally bundled Manrope weights 400–800 from [Google Fonts](https://github.com/google/fonts/tree/main/ofl/manrope), with its OFL license in `assets/fonts/OFL.txt`. The shared visual system follows the Figma reference: warm off-white backgrounds, forest-green wallet cards with subtle decorative rings, lime selections, white rounded panels, soft borders and restrained shadows. Category-first errand cards retain all requester details, purchase budgets, runner fees and actions. Mobile navigation highlights animate; interactive cards add subtle hover and press feedback, and existing page fades gain a small slide. Added motion respects reduced-motion settings. Existing logo intros, onboarding, top-up cards, receipt printing and handoff animations remain intact. Styles are centralized in `lib/ui/theme.dart` and `lib/ui/components.dart`, with shared wallet and surface-motion widgets. Home metrics share a compact row, routes distinguish pickup from delivery, and the profile identity card appears before account shortcuts. Posting retains all three steps and all fields, with grouped sections and animated progress. Chat retains its existing privacy and send behavior, with responsive message bubbles and stable-key entrance animations that do not replay on each poll. Long validation messages wrap, invalid forms reveal their first failing field, and posting step changes return to the step heading while preserving the draft. Password fields offer a visibility toggle without changing the value. Chat disables blank/whitespace sends and exposes the keyboard Send action; failed sends still retain the draft.
+The application uses the existing bundled Poppins family and Login/Home palette throughout. Shared tokens in `lib/ui/design_tokens.dart` define colors, typography, spacing, radii and control sizes. `design_components.dart` supplies the common bordered surface, status badge, compact empty state and wordmark; legacy component names delegate to these shared components. All theme helpers resolve to the same app theme. Registration now has two steps without an account-role question; one account supports both Requester and Runner modes. Account verification uses a dedicated onboarding layout with live progress and no dashboard navigation, and continues to label its existing verification behavior as simulated. Primary actions respect loading, consent and verification requirements. See [the design-system audit and limitations](docs/DESIGN_SYSTEM.md) and [registration notes](docs/REGISTRATION.md). Existing intro, guide, top-up, receipt, handoff and surface-motion behavior is retained.
 
-The approved parcel/check symbol and stacked Errandly logo are in `assets/brand`. A silent 5-second H.264 intro is bundled in portrait and landscape under `assets/videos`. It plays on every fresh app launch, with **Skip intro** and **Continue to Errandly** available throughout. Replay it from the welcome screen or Profile. Reduced-motion settings bypass the first-launch animation; unsupported video playback uses a matching Flutter animation, and a timeout always allows entry to the app. The three-step How it works guide appears after the intro only on the first launch; its completion is stored locally, independently of account login. Later launches play the logo intro and then continue directly into the app.
+The public Flutter web entry plays the supplied shopping-bag mascot (`assets/brand/errandly-mascot.png`) for two seconds on each fresh anonymous opening or refresh, then automatically displays the existing login form. Flutter clips the original PNG into independent body, shoes, receipt/hand and eye layers; the original wordmark remains still. The background is `#FAF9F5`. Reduced motion goes straight to login. Saved sessions and non-entry URLs bypass this splash; logout and ordinary navigation never replay it. Web no longer shows onboarding before login. **How Errandly works** is available from Profile and is omitted from login; intro replay links have been removed. The dashboard mode control uses a shopping bag for Requester and a running person for Runner, with a primary green selected segment. Login uses locally bundled Poppins weights 400-800 (license: `assets/fonts/poppins/OFL.txt`), `#18362C` text and a `#2D5A49` primary button, with a centered 420-logical-pixel maximum width and flexible 16-24px side padding. Phone layouts begin near the top and scroll with the keyboard. The whole web app, including splash, routes, modal overlays and signed-in screens, uses a centered viewport capped at 420 logical pixels with a neutral desktop background. Narrower windows fill the available width. Web keeps the phone layout and bottom navigation at every browser size; safe-area and keyboard insets are preserved. Controls use standard visual density and at least 48px touch targets. Email and Password have permanent labels, the reset link is right-aligned, and keyboard Tab/Space/Enter operate the form and authenticated mode control. The only demo link, **Continue as Demo User**, opens Anna's account directly with its saved mode.
+
+Native apps retain the previous launch video and first-run guide. The legacy parcel/check symbol and stacked Errandly logo are in `assets/brand`. A silent 5-second H.264 intro is bundled in portrait and landscape under `assets/videos`. It plays on every fresh app launch, with **Skip intro** and **Continue to Errandly** available throughout. Reduced-motion settings bypass the first-launch animation; unsupported video playback uses a matching Flutter animation, and a timeout always allows entry to the app. The three-step How it works guide appears after the intro only on the first launch; its completion is stored locally, independently of account login. Later launches play the logo intro and then continue directly into the app.
 
 Web, Android, iOS, macOS and Windows launcher icons use the new symbol. Browser tabs use the matching PNG favicon.
+
+Requester Home has its own Poppins/off-white theme and compact mascot header. Its single wallet card opens Wallet; posting, messages, notifications, View all and tracking use the existing destinations. Active request cards use live titles, runners, pickup/delivery addresses, secured coin totals and progress, with no deadline or budget breakdown on Home. Those details remain in the tracker and Wallet. Requester Home, My Errands, Wallet and My Profile share the Poppins/off-white page theme and sage navigation. Runner discovery, inbox and account screens use the same theme; secondary destinations preserve their existing actions. Tests cover live data updates, action destinations, long titles, 320-1440px browser widths, enlarged text, landscape and scrolling clear of the bottom navigation.
+
+My Errands uses a full-width Status picker with live counts and mobile bottom-sheet options and compact action cards. Posted empty states show a compact clipboard icon and a short message beneath the posting action. Long filtered lists open their own lazy list after the initial ten cards. Wallet previews five role-relevant transactions; All activity opens the full lazy history with All activity/This mode filters and existing receipt actions. Fees, funding and simulation rules are expandable, while processing fees, minimum amounts and withdrawable funds remain visible during confirmation. Profile shows four entries per Posts/Completed/Reviews tab, with View all for longer lazy lists. Editing, privacy saves and account menus retain their existing handlers. All three main screens use the shell's single vertical scroll view and the same controller for their slim scrollbar; app bar and bottom navigation remain fixed.
+
+Runner Find Errands uses the original mascot once in a compact header, a live Active jobs link, a small Wallet row and full-width search. Nearby/All locations remain explicit location choices. Category and Sort share a Filters sheet with an applied count; clearing filters resets search/category/sort/location scope while preserving the existing GPS/map choice and denial behavior. A genuinely empty opportunity pool is distinguished from no matching filtered results. Runner job cards show requester and current step before the general status, retaining Continue job. The inbox is one divided list with sage avatars; unread dots require matching unread message notifications. Runner Wallet groups its balance and actions, aligns compact transaction values on the right and keeps fee/payout eligibility rules. Runner Profile starts on Completed, followed by Reviews and Posts, with one Settings link in the account menu and privacy/logout available below. The fixed bottom navigation keeps sage/green interaction states.
 
 ## Run
 
@@ -79,7 +100,7 @@ With Apache running, open `http://localhost/errandly/build/web/`.
 
 ## Try the complete demo
 
-1. Choose **Continue as Demo User** to enter as Ben Santos. Alternatively, log in with `ben@example.com` and `demo123`.
+1. Log in with `ben@example.com` and `demo123`, then choose **Runner** on the dashboard. **Continue as Demo User** opens Anna instead; use **Profile → Log out** when changing identities.
 2. In Runner mode, find **Buy 1 Yellow Pad** and accept Anna's errand. It leaves the available feed and appears under **My Jobs → Accepted** and **Active Job**.
 3. Open the task and select **Start Errand**, then **Arrived at Store / Pickup**.
 4. Set the actual cost to **45**, attach the sample receipt and item photo, and save purchase proof. The unused **5** belongs to Anna.
@@ -87,17 +108,17 @@ With Apache running, open `http://localhost/errandly/build/web/`.
 6. Use **View as Anna** under the task's demo controls. Only the requester sees the randomly generated six-digit completion PIN.
 7. Switch back to Ben, enter the PIN, and verify the handoff. The runner fee is still locked.
 8. Switch to Anna and choose **Yes, Complete Errand**. Ben earns **40 CY** plus a separate **₱45** purchase reimbursement; Anna receives a separate **₱5** refund. The service fee is **5 CY**. Duplicate confirmation cannot settle funds twice. Older errands with coin purchase budgets keep their original terms.
-9. Check wallet history, notifications, completed errands, and reviews from each account. Use **Profile → Log out**, then choose Anna/Requester or Ben/Runner in the demo login. Logging in loads that account's saved errands, conversations and separate MySQL wallet balance. Each account can use either role selected at login.
+9. Check wallet history, notifications, completed errands, and reviews from each account. Use **Profile → Log out** and credential login when changing identities. Login restores that account's saved errands, conversations, wallet and last selected mode. Changing Requester/Runner mode uses the dashboard switcher and keeps the same account.
 
 Anna, Maria, and Joshua use the same `demo123` password with their corresponding first name at `example.com`.
 
 ## Included interactions
 
-- Mobile navigation uses Home (Find Errands for runners) / My Errands / Messages / Wallet / Profile, with no duplicate drawer. Desktop uses the sidebar instead of the bottom bar.
+- Requester navigation uses Home / My Errands / Post / Wallet / Profile. Runner navigation uses Find Errands / My Errands / Messages / Wallet / Profile. Web retains the existing centered phone viewport and bottom navigation.
 - Requesters post from Home or My Errands and track their own requests. Runners find available work that excludes their own posts and manage current jobs in the Active Jobs tab inside My Errands. Wallet priorities still follow the selected role.
-- Profile links to Settings, Saved errands, Friends & favorites, and Safety center. Secondary pages include a return to Profile; posting returns to My Errands. Role and demo-account choices are available only at login.
+- Profile links to Settings, Saved errands, Friends & favorites, and Safety center. Secondary pages include a return to Profile; posting returns to My Errands. The dashboard mode control changes the workspace without changing the account.
 - My Requests separates Posted, In Progress, Awaiting Confirmation, Completed and Cancelled; My Jobs separates Accepted, In Progress, Awaiting Payment, Completed and Cancelled. Expired posts appear in Cancelled with an expiry explanation.
-- Choose Requester/Runner and the optional Anna/Ben demo account at login. Log out to change sessions. Task controls and completion PIN access follow the actual task owner and assigned runner.
+- Switch Requester/Runner on the dashboard. Log out only to change accounts. Task controls and completion PIN access follow the actual task owner and assigned runner.
 - Both modes share one account wallet. Each view prioritizes its relevant transactions; All activity reveals the complete account history.
 
 - Welcome, login, registration, simulated reset email, and identity verification.
@@ -191,6 +212,7 @@ C:\xampp\php\php.exe test\wallet_rates_php_test.php --database
 C:\xampp\php\php.exe test\transaction_receipts_php_test.php
 C:\xampp\php\php.exe test\private_chat_php_test.php
 C:\xampp\php\php.exe test\business_model_php_test.php
+C:\xampp\php\php.exe test\account_modes_php_test.php
 flutter build web --no-web-resources-cdn
 ```
 
