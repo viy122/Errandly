@@ -16,6 +16,8 @@ class OnboardingScaffold extends StatelessWidget {
     this.backKey,
     this.progress,
     this.controller,
+    this.headerTitle,
+    this.headerAction,
   });
   final Widget child, action;
   final String headerLabel, backLabel;
@@ -23,6 +25,7 @@ class OnboardingScaffold extends StatelessWidget {
   final VoidCallback? onBack;
   final double? progress;
   final ScrollController? controller;
+  final Widget? headerTitle, headerAction;
 
   @override
   Widget build(BuildContext context) => Theme(
@@ -45,34 +48,76 @@ class OnboardingScaffold extends StatelessWidget {
                     AppSpace.lg,
                     AppSpace.sm,
                   ),
-                  child: Row(
-                    children: [
-                      IconButton(
-                        key: backKey ?? const ValueKey('onboarding-back'),
-                        tooltip: backLabel,
-                        onPressed: onBack,
-                        icon: const Icon(Icons.arrow_back),
-                      ),
-                      const Expanded(
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: ErrandlyWordmark(),
+                  child:
+                      headerTitle != null &&
+                          MediaQuery.textScalerOf(context).scale(15) > 21
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                IconButton(
+                                  key:
+                                      backKey ??
+                                      const ValueKey('onboarding-back'),
+                                  tooltip: backLabel,
+                                  onPressed: onBack,
+                                  icon: const Icon(Icons.arrow_back),
+                                ),
+                                Expanded(child: headerTitle!),
+                              ],
+                            ),
+                            if (headerAction != null)
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: headerAction!,
+                              ),
+                          ],
+                        )
+                      : Row(
+                          children: [
+                            IconButton(
+                              key: backKey ?? const ValueKey('onboarding-back'),
+                              tooltip: backLabel,
+                              onPressed: onBack,
+                              icon: const Icon(Icons.arrow_back),
+                            ),
+                            Expanded(
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: headerTitle ?? const ErrandlyWordmark(),
+                              ),
+                            ),
+                            const SizedBox(width: AppSpace.md),
+                            if (headerAction != null)
+                              Flexible(child: headerAction!)
+                            else
+                              Expanded(
+                                child: Semantics(
+                                  liveRegion: true,
+                                  child: Text(
+                                    headerLabel,
+                                    textAlign: TextAlign.right,
+                                    style: AppText.caption,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
-                      ),
-                      const SizedBox(width: AppSpace.md),
-                      Expanded(
-                        child: Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            headerLabel,
-                            textAlign: TextAlign.right,
-                            style: AppText.caption,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
+                if (headerTitle != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        headerLabel,
+                        style: AppText.caption,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
                 if (progress != null)
                   Padding(
                     padding: const EdgeInsets.symmetric(

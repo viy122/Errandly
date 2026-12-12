@@ -11,13 +11,22 @@ import '../models/geo.dart';
 import 'map_point_picker.dart';
 import 'errand_map.dart';
 import 'payment_choices.dart';
-import 'layout_widgets.dart';
+import 'onboarding_scaffold.dart';
 import 'design_tokens.dart';
+import 'design_components.dart';
+import 'wizard_widgets.dart';
+import 'account.dart' show openWalletAction;
 
 class PostForm extends StatefulWidget {
-  const PostForm({super.key, required this.store, required this.onPublished});
+  const PostForm({
+    super.key,
+    required this.store,
+    required this.onPublished,
+    this.onExit,
+  });
   final ErrandStore store;
   final VoidCallback onPublished;
+  final VoidCallback? onExit;
   @override
   State<PostForm> createState() => _PostFormState();
 }
@@ -28,12 +37,19 @@ class _PostFormState extends State<PostForm> {
       _restoring = false,
       _published = false,
       _publishing = false;
-  String? _draftMessage;
-  bool _draftFailed = false;
+  String? _draftMessage, _postError;
   late final String _draftOwner;
   String _postId = 'e${DateTime.now().microsecondsSinceEpoch}';
   final form = GlobalKey<FormState>();
-  final progressHeading = GlobalKey();
+  final scroll = ScrollController();
+  bool _restored = false, _leaving = false, _reviewEditing = false;
+  static const stages = [
+    'Errand details',
+    'Pickup and delivery',
+    'Schedule and instructions',
+    'Budget',
+    'Review and secure payment',
+  ];
   final title = TextEditingController(),
       description = TextEditingController(),
       instructions = TextEditingController(),
@@ -70,6 +86,7 @@ class _PostFormState extends State<PostForm> {
     fee,
   ];
   Map<String, dynamic> get _snapshot => {
+    'wizardVersion': 2,
     'postId': _postId,
     'fields': _controllers.map((c) => c.text).toList(),
     'step': step,
@@ -110,7 +127,10 @@ class _PostFormState extends State<PostForm> {
       }
     }
     _postId = data['postId'] as String? ?? _postId;
-    step = ((data['step'] as int?) ?? 0).clamp(0, 2);
+    final savedStep = (data['step'] as int?) ?? 0;
+    step = data['wizardVersion'] == 2
+        ? savedStep.clamp(0, 4)
+        : [0, 3, 4][savedStep.clamp(0, 2)];
     category = categories.contains(data['category'])
         ? data['category']
         : 'Purchase';
@@ -126,14 +146,21 @@ class _PostFormState extends State<PostForm> {
     distanceSource = data['distanceSource'] as String? ?? 'manual';
     routeSeconds = (data['routeSeconds'] as num?)?.toDouble();
     routeLine = (data['routeLine'] as List? ?? [])
-        .map((p) => GeoPoint.parse(p)!)
+        .map(GeoPoint.parse)
+        .whereType<GeoPoint>()
         .toList();
     final preferred = data['preferredRunnerId'];
     if (preferred is String && widget.store.users.containsKey(preferred)) {
       widget.store.preferredRunnerId = preferred;
     }
     _restoring = false;
-    setState(() => _draftMessage = 'Your saved draft has been restored.');
+    setState(() => _restored = true);
+    if (_roadMethod &&
+        pickupPoint != null &&
+        destinationPoint != null &&
+        distanceSource != 'osrm_driving') {
+      unawaited(calculateRoute());
+    }
   }
 
   void _changed() {
@@ -147,22 +174,21 @@ class _PostFormState extends State<PostForm> {
     );
   }
 
-  Future<void> _saveDraft(Map<String, dynamic> data) async {
+  Future<bool> _saveDraft(Map<String, dynamic> data) async {
     try {
       await widget.store.preferences.saveDraft(_draftOwner, data);
       if (mounted && !_published) {
-        setState(() {
-          _draftFailed = false;
-          _draftMessage = 'Draft saved on this device.';
-        });
+        setState(() => _draftMessage = null);
       }
+      return true;
     } on StateError {
       if (mounted) {
-        setState(() {
-          _draftFailed = true;
-          _draftMessage = 'Draft not saved. Keep this form open.';
-        });
+        setState(
+          () => _draftMessage =
+              'Could not save this draft on your device. Keep this form open.',
+        );
       }
+      return false;
     }
   }
 
@@ -188,43 +214,70 @@ class _PostFormState extends State<PostForm> {
     );
     if (yes != true || !mounted) return;
     _draftTimer?.cancel();
-    _restoring = true;
-    for (final c in _controllers) {
-      c.clear();
-    }
-    distance.text = '5';
-    budget.text = '50';
-    fee.text = '40';
-    step = 0;
-    category = 'Purchase';
-    transport = 'Motorcycle';
-    urgent = false;
-    pickupPoint = null;
-    destinationPoint = null;
-    distanceSource = 'manual';
-    routeSeconds = null;
-    routeLine = [];
-    routeVersion++;
-    deadline = 'In 4 hours';
-    deadlineAt = DateTime.now().add(const Duration(hours: 4));
-    budgetPayment = 'GCash Simulation';
-    payment = 'Errandly Wallet';
-    widget.store.preferredRunnerId = null;
-    _postId = 'e${DateTime.now().microsecondsSinceEpoch}';
-    _restoring = false;
-    _edited = false;
     try {
       await widget.store.preferences.saveDraft(_draftOwner, null);
     } on StateError {
-      /* Fields are still cleared for this session. */
+      if (mounted) {
+        setState(
+          () => _draftMessage =
+              'Could not discard the saved draft. Please try again.',
+        );
+      }
+      return;
     }
-    if (mounted) {
-      setState(() {
-        _draftFailed = false;
-        _draftMessage = null;
-      });
+    _published =
+        true; // Suppress the dispose-time draft save after explicit discard.
+    if (mounted) _exit();
+  }
+
+  void _exit() {
+    if (widget.onExit != null) {
+      widget.onExit!();
+    } else {
+      if (Navigator.of(context).canPop()) Navigator.of(context).pop();
     }
   }
+
+  Future<void> saveAndExit() async {
+    if (_working) return;
+    FocusScope.of(context).unfocus();
+    if (!_edited && widget.store.preferences.draftFor(_draftOwner) == null) {
+      _exit();
+      return;
+    }
+    _draftTimer?.cancel();
+    setState(() => _leaving = true);
+    final saved = await _saveDraft(_snapshot);
+    if (!mounted) return;
+    setState(() => _leaving = false);
+    if (saved) {
+      _edited = false;
+      _exit();
+    }
+  }
+
+  void goTo(int target, {bool editing = false}) {
+    if (_working) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      step = target;
+      _reviewEditing = editing;
+    });
+    if (scroll.hasClients) scroll.jumpTo(0);
+    _changed();
+  }
+
+  void back() {
+    if (_working) return;
+    if (step > 0) {
+      goTo(_reviewEditing ? 4 : step - 1);
+    } else {
+      unawaited(saveAndExit());
+    }
+  }
+
+  bool get _working => _publishing || _leaving || widget.store.busy;
+  bool get _roadMethod => ['Car', 'Motorcycle'].contains(transport);
 
   double parsedAmount(String text) {
     final value = double.tryParse(text);
@@ -251,41 +304,70 @@ class _PostFormState extends State<PostForm> {
     ]) {
       c.dispose();
     }
+    scroll.dispose();
     super.dispose();
   }
 
   void next() {
-    if (routeWorking) return;
-    if (!validateAndReveal(form)) {
-      return;
-    }
-    if (!deadlineAt.isAfter(DateTime.now())) {
+    if (_working || (step == 1 && routeWorking)) return;
+    if (!validateAndReveal(form)) return;
+    if (step == 2 && !deadlineAt.isAfter(DateTime.now())) {
       toast(context, 'Choose a future deadline.');
       return;
     }
-    FocusScope.of(context).unfocus();
-    setState(() => step++);
-    _changed();
-    revealAfterLayout(progressHeading.currentContext!, alignment: 0);
+    goTo(_reviewEditing ? 4 : step + 1);
+  }
+
+  int? get _invalidStep {
+    if (title.text.trim().isEmpty || description.text.trim().isEmpty) return 0;
+    final km = double.tryParse(distance.text);
+    if (pickup.text.trim().isEmpty ||
+        destination.text.trim().isEmpty ||
+        area.text.trim().isEmpty ||
+        km == null ||
+        !km.isFinite ||
+        km <= 0) {
+      return 1;
+    }
+    if (!deadlineAt.isAfter(DateTime.now())) return 2;
+    final cost = double.tryParse(budget.text), pay = double.tryParse(fee.text);
+    if (cost == null ||
+        !cost.isFinite ||
+        cost < 0 ||
+        pay == null ||
+        !pay.isFinite ||
+        pay <= 0) {
+      return 3;
+    }
+    return null;
   }
 
   Future<void> publish() async {
     if (routeWorking ||
-        _publishing ||
+        _working ||
         _published ||
         widget.store.currentId != _draftOwner) {
       return;
     }
-    if (!deadlineAt.isAfter(DateTime.now())) {
-      setState(() => step = 0);
-      revealAfterLayout(progressHeading.currentContext!, alignment: 0);
+    final invalid = _invalidStep;
+    if (invalid != null) {
+      goTo(invalid, editing: true);
       toast(
         context,
-        'This draft deadline has passed. Choose a future deadline.',
+        invalid == 2
+            ? 'Choose a future deadline.'
+            : 'Check the highlighted step before posting.',
       );
       return;
     }
-    _publishing = true;
+    if (widget.store.wallet.available < total) {
+      toast(context, 'Add funds to your wallet before posting.');
+      return;
+    }
+    setState(() {
+      _publishing = true;
+      _postError = null;
+    });
     _draftTimer?.cancel();
     await _saveDraft(_snapshot);
     if (!mounted || widget.store.currentId != _draftOwner) {
@@ -315,24 +397,34 @@ class _PostFormState extends State<PostForm> {
           ? 'Message me on arrival, please.'
           : instructions.text.trim(),
     )..promoDiscount = promo;
-    if (await attempt(
-      context,
-      () => widget.store.post(e, payment, budgetMethod: budgetPayment),
-      'Published! Other runners can now find and accept your errand.',
-    )) {
+    try {
+      await widget.store.post(e, payment, budgetMethod: budgetPayment);
       _published = true;
       try {
         await widget.store.preferences.saveDraft(_draftOwner, null);
       } on StateError {
         /* The saved post ID prevents a retry from charging twice. */
       }
-      if (mounted) widget.onPublished();
+      if (mounted) {
+        toast(
+          context,
+          'Published! Runners can now find and accept your errand.',
+        );
+        widget.onPublished();
+      }
+    } on StateError catch (error) {
+      if (mounted) {
+        setState(() => _postError = error.message);
+        if (scroll.hasClients) scroll.jumpTo(0);
+      }
+    } finally {
+      if (mounted) setState(() => _publishing = false);
     }
-    _publishing = false;
   }
 
   void invalidateRoute({bool clearDistance = true}) {
     routeVersion++;
+    routeWorking = false;
     if (clearDistance && distanceSource == 'osrm_driving') distance.clear();
     distanceSource = 'manual';
     routeSeconds = null;
@@ -364,10 +456,16 @@ class _PostFormState extends State<PostForm> {
       }
     });
     _changed();
+    if (_roadMethod) unawaited(calculateRoute());
   }
 
   Future<void> calculateRoute() async {
-    if (routeWorking || pickupPoint == null || destinationPoint == null) return;
+    if (!_roadMethod ||
+        routeWorking ||
+        pickupPoint == null ||
+        destinationPoint == null) {
+      return;
+    }
     final version = routeVersion;
     setState(() {
       routeWorking = true;
@@ -395,7 +493,9 @@ class _PostFormState extends State<PostForm> {
         setState(() => routeError = e.message);
       }
     } finally {
-      if (mounted) setState(() => routeWorking = false);
+      if (mounted && version == routeVersion) {
+        setState(() => routeWorking = false);
+      }
     }
   }
 
@@ -446,553 +546,631 @@ class _PostFormState extends State<PostForm> {
     _changed();
   }
 
-  @override
-  Widget build(BuildContext context) => Center(
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 580),
-      child: Column(
+  Widget input(
+    String label,
+    TextEditingController controller, {
+    String? hint,
+    int lines = 1,
+    int? minLines,
+    TextInputType? type,
+    String? Function(String?)? validator,
+    ValueChanged<String>? onChanged,
+    Widget? suffixIcon,
+  }) => field(
+    label,
+    controller,
+    hint: hint,
+    lines: lines,
+    minLines: minLines,
+    alwaysLabel: true,
+    type: type,
+    validator: validator,
+    onChanged: onChanged,
+    suffixIcon: suffixIcon,
+    scrollPadding: const EdgeInsets.fromLTRB(16, 24, 16, 100),
+  );
+
+  Widget choices(
+    List<String> values,
+    String selected,
+    ValueChanged<String> onChanged, {
+    bool icons = false,
+  }) => LayoutBuilder(
+    builder: (context, constraints) {
+      final columns = MediaQuery.textScalerOf(context).scale(12) > 18 ? 1 : 2;
+      final width =
+          (constraints.maxWidth - AppSpace.sm * (columns - 1)) / columns;
+      return Wrap(
+        spacing: AppSpace.sm,
+        runSpacing: AppSpace.sm,
+        children: [
+          for (final value in values)
+            SizedBox(
+              width: width,
+              child: WizardChoice(
+                key: ValueKey('post-choice-$value'),
+                label: value,
+                selected: value == selected,
+                icon: icons ? categoryIcon(value) : null,
+                onTap: _working ? null : () => onChanged(value),
+              ),
+            ),
+        ],
+      );
+    },
+  );
+
+  List<Widget> detailsStep() => [
+    if (widget.store.preferredRunnerId case final String id)
+      if (widget.store.users[id] case final UserProfile user)
+        WizardInlineNotice(
+          message:
+              '${user.firstName} will receive an invitation when you post. Other Runners can also accept.',
+        ),
+    const Text(
+      'Errand category',
+      key: ValueKey('post-essentials'),
+      style: AppText.section,
+    ),
+    const SizedBox(height: AppSpace.sm),
+    choices(categories.skip(1).toList(), category, (value) {
+      setState(() => category = value);
+      _changed();
+    }, icons: true),
+    const SizedBox(height: AppSpace.xl),
+    input('Errand title', title, hint: 'e.g. Pick up a parcel'),
+    input(
+      'Description',
+      description,
+      hint: 'What needs to be done?',
+      lines: 5,
+      minLines: 2,
+    ),
+    const Text(
+      'Include quantities, item details or any requirements that will help your Runner.',
+      style: AppText.caption,
+    ),
+  ];
+
+  Widget addressField(bool isPickup) {
+    final point = isPickup ? pickupPoint : destinationPoint;
+    final action = point == null
+        ? 'Choose ${isPickup ? 'pickup' : 'drop-off'} on map'
+        : 'Change ${isPickup ? 'pickup' : 'drop-off'} pin';
+    return IntrinsicHeight(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          FormStepProgress(key: progressHeading, step: step),
-          LayoutBuilder(
-            builder: (context, box) {
-              final status = Row(
-                children: [
-                  Icon(
-                    _draftMessage == null
-                        ? Icons.save_outlined
-                        : _draftFailed
-                        ? Icons.error_outline
-                        : Icons.check_circle_outline,
-                    size: 17,
-                    color: _draftFailed ? AppColors.danger : teal,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      _draftMessage ??
-                          'Your draft is saved automatically on this device.',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: _draftFailed ? AppColors.danger : muted,
-                      ),
-                    ),
-                  ),
-                ],
-              );
-              final discard = TextButton(
-                onPressed: _publishing ? null : _discardDraft,
-                child: const Text(
-                  'Discard draft',
-                  style: TextStyle(fontSize: 11),
+          SizedBox(
+            width: 24,
+            child: Column(
+              children: [
+                const SizedBox(height: 18),
+                Icon(
+                  isPickup ? Icons.trip_origin : Icons.location_on_outlined,
+                  size: AppSize.iconSmall,
+                  color: AppColors.primary,
                 ),
-              );
-              if (box.maxWidth < MediaQuery.textScalerOf(context).scale(280)) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [const SizedBox(height: 10), status, discard],
-                );
-              }
-              return Row(
-                children: [
-                  Expanded(child: status),
-                  discard,
+                if (isPickup) ...[
+                  const SizedBox(height: AppSpace.xs),
+                  Expanded(child: Container(width: 1, color: AppColors.border)),
                 ],
-              );
-            },
+              ],
+            ),
           ),
-          Entrance(
-            key: ValueKey('post-step-$step'),
-            offset: 8,
-            duration: AppMotion.duration(context, 240),
-            child: Form(
-              key: form,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    [
-                      'What do you need?',
-                      'Make it worth their while',
-                      'All set? Let’s secure your payment.',
-                    ][step],
-                    style: AppText.heading.copyWith(fontSize: 21),
-                  ),
-                  if (step == 0) ...[
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Tell the community what you need. We’ll take it from there.',
-                      style: AppText.caption,
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  if (step == 0) ...[
-                    if (widget.store.preferredRunnerId != null) ...[
-                      note(
-                        '${widget.store.users[widget.store.preferredRunnerId]!.firstName} will receive an invitation when you publish. Your errand is also available to the community.',
-                        icon: Icons.person_outline,
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                    const SectionHeading(
-                      'Errand essentials',
-                      key: ValueKey('post-essentials'),
-                      icon: Icons.edit_note_outlined,
-                    ),
-                    field('Errand title', title, hint: 'e.g. Buy 1 Yellow Pad'),
-                    select('Category', category, categories.skip(1).toList(), (
-                      v,
-                    ) {
-                      setState(() => category = v!);
-                      _changed();
-                    }),
-                    field(
-                      'Description',
-                      description,
-                      lines: 3,
-                      hint: 'What should your runner know?',
-                    ),
-                    const SectionHeading(
-                      'Pickup & delivery',
-                      key: ValueKey('post-stops'),
-                      icon: Icons.route_outlined,
-                    ),
-                    field(
-                      'Pickup address',
-                      pickup,
-                      trailing: IconButton(
-                        style: IconButton.styleFrom(foregroundColor: teal),
-                        tooltip: pickupPoint == null
-                            ? 'Choose pickup on map'
-                            : 'Change pickup pin',
-                        onPressed: routeWorking ? null : () => choosePin(true),
-                        icon: Icon(
-                          pickupPoint == null
-                              ? Icons.add_location_alt_outlined
-                              : Icons.location_on_rounded,
-                          size: 20,
-                        ),
-                      ),
-                      hint: 'Street, barangay, city / province',
-                      lines: 2,
-                      onChanged: (_) {
-                        setState(() {
-                          pickupPoint = null;
-                          invalidateRoute();
-                        });
-                        _changed();
-                      },
-                    ),
-                    if (pickupPoint != null)
-                      const Text(
-                        'Map pin selected',
-                        style: TextStyle(fontSize: 12, color: teal),
-                      ),
-                    const SizedBox(height: 14),
-                    field(
-                      'Delivery address',
-                      destination,
-                      trailing: IconButton(
-                        style: IconButton.styleFrom(foregroundColor: teal),
-                        tooltip: destinationPoint == null
-                            ? 'Choose drop-off on map'
-                            : 'Change drop-off pin',
-                        onPressed: routeWorking ? null : () => choosePin(false),
-                        icon: Icon(
-                          destinationPoint == null
-                              ? Icons.add_location_alt_outlined
-                              : Icons.location_on_rounded,
-                          size: 20,
-                        ),
-                      ),
-                      hint: 'Any address, nearby or in another city',
-                      lines: 2,
-                      onChanged: (_) {
-                        setState(() {
-                          destinationPoint = null;
-                          invalidateRoute();
-                        });
-                        _changed();
-                      },
-                    ),
-                    if (destinationPoint != null)
-                      const Text(
-                        'Map pin selected',
-                        style: TextStyle(fontSize: 12, color: teal),
-                      ),
-                    const SizedBox(height: 14),
-                    const SectionHeading(
-                      'Travel & timing',
-                      icon: Icons.schedule_outlined,
-                    ),
-                    field(
-                      'Listing area / city',
-                      area,
-                      hint: 'e.g. Metro Manila, Cebu City, or your town',
-                    ),
-                    field(
-                      'Estimated distance (km)',
-                      distance,
-                      hint: "0.0",
-                      suffix: "km",
-                      type: TextInputType.number,
-                      onChanged: (_) {
-                        setState(() => invalidateRoute(clearDistance: false));
-                        _changed();
-                      },
-                      validator: (v) {
-                        final n = double.tryParse(v ?? '');
-                        return n == null || !n.isFinite || n <= 0
-                            ? 'Enter a distance greater than zero'
-                            : null;
-                      },
-                    ),
-                    select(
-                      'Travel / delivery method',
-                      transport,
-                      travelMethods,
-                      (v) {
-                        setState(() {
-                          transport = v!;
-                          invalidateRoute();
-                        });
-                        _changed();
-                      },
-                    ),
-                    if (['Car', 'Motorcycle'].contains(transport)) ...[
-                      OutlinedButton.icon(
-                        onPressed:
-                            routeWorking ||
-                                pickupPoint == null ||
-                                destinationPoint == null
-                            ? null
-                            : calculateRoute,
-                        icon: routeWorking
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.route_outlined),
-                        label: Text(
-                          routeWorking
-                              ? 'Calculating route…'
-                              : 'Calculate road route',
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Uses pickup and drop-off pins with OSRM. Car-road estimate; motorcycle restrictions and traffic may differ.',
-                        style: TextStyle(fontSize: 12, color: muted),
-                      ),
-                    ] else
-                      const Text(
-                        'For walking, cycling, transit or shipping, enter your trip distance manually.',
-                        style: TextStyle(fontSize: 12, color: muted),
-                      ),
-                    if (routeError != null)
-                      Text(
-                        routeError!,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: Color(0xFFAD5743),
-                        ),
-                      ),
-                    if (distanceSource == 'osrm_driving') ...[
-                      const SizedBox(height: 12),
-                      Text(
-                        'Road estimate: ${distance.text} km · about ${(routeSeconds! / 60).ceil()} min by car',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        height: 220,
-                        child: ErrandMap(
-                          points: [pickupPoint!, destinationPoint!],
-                          route: routeLine,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 16),
-                    select('Deadline', deadline, [
-                      'In 30 minutes',
-                      'In 1 hour',
-                      'In 4 hours',
-                      'Tomorrow',
-                      'In 3 days',
-                      'In 1 week',
-                      'Choose date & time',
-                    ], (v) => chooseDeadline(v!)),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: Text(
-                        'Due ${deadlineLabel(deadlineAt)}',
-                        key: const ValueKey('post-deadline'),
-                        style: const TextStyle(color: muted, fontSize: 12),
-                      ),
-                    ),
-                    SwitchListTile(
-                      tileColor: pale,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                      ),
-                      title: const Text(
-                        'This is urgent',
-                        style: TextStyle(fontSize: 13),
-                      ),
-                      subtitle: const Text(
-                        'Let nearby runners know you’re short on time.',
-                        style: TextStyle(fontSize: 11),
-                      ),
-                      value: urgent,
-                      onChanged: (v) {
-                        setState(() => urgent = v);
-                        _changed();
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                    field(
-                      'Special instructions (optional)',
-                      instructions,
-                      hint: "Access details or handling preferences",
-                      lines: 2,
-                      validator: (_) => null,
-                    ),
-                    note(
-                      'Add a pickup pin so nearby runners can find this post. Posts with manual addresses are still available in All locations. Changing an address clears its pin and road estimate.',
-                      icon: Icons.location_on_outlined,
-                    ),
-                  ],
-                  if (step == 1) ...[
-                    const SectionHeading(
-                      'Set your amounts',
-                      icon: Icons.account_balance_wallet_outlined,
-                    ),
-                    field(
-                      'Item / purchase budget (₱)',
-                      budget,
-                      prefix: "₱ ",
-                      hint: "0.00",
-                      type: TextInputType.number,
-                      onChanged: (_) => setState(() {}),
-                      validator: (v) {
-                        final n = double.tryParse(v ?? '');
-                        return n == null || !n.isFinite || n < 0
-                            ? 'Enter a non-negative budget'
-                            : null;
-                      },
-                    ),
-                    field(
-                      'Runner payment (CY)',
-                      fee,
-                      suffix: "CY",
-                      hint: "0.00",
-                      type: TextInputType.number,
-                      onChanged: (_) => setState(() {}),
-                      validator: (v) {
-                        final n = double.tryParse(v ?? '');
-                        return n == null || !n.isFinite || n <= 0
-                            ? 'Enter a runner fee greater than zero'
-                            : null;
-                      },
-                    ),
-                    const SizedBox(height: 4),
-                    Panel(
-                      key: const ValueKey('post-pricing'),
-                      padding: 14,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const Text('Payment summary', style: AppText.section),
-                          const SizedBox(height: 6),
-                          infoRow(
-                            'Purchase budget',
-                            '₱${money(parsedAmount(budget.text))}',
-                          ),
-                          infoRow(
-                            'Runner earnings',
-                            '${money(parsedAmount(fee.text))} CY',
-                          ),
-                          infoRow(
-                            'Runner cash-out value',
-                            '₱${money(WalletRates.pesosForCashOut(parsedAmount(fee.text)))}',
-                          ),
-                          infoRow(
-                            'Service fee (10%, min 5 CY)',
-                            '${money(service)} CY',
-                          ),
-                          if (promo > 0)
-                            infoRow(
-                              'Welcome promo discount',
-                              '-${money(promo)} credits',
-                            ),
-                          const Divider(),
-                          infoRow(
-                            'Coins to secure',
-                            '${money(total)} CY',
-                            strong: true,
-                          ),
-                          infoRow(
-                            'Peso budget to secure separately',
-                            '₱${money(parsedAmount(budget.text))}',
-                            strong: true,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    note(
-                      'The purchase budget stays in pesos. The runner receives the full actual cost as a separate reimbursement after completion; unused pesos return to you. Only the runner’s coin earnings use the cash-out rate.',
-                    ),
-                  ],
-                  if (step == 2) ...[
-                    Panel(
-                      key: const ValueKey('post-payment'),
-                      color: Colors.white,
-                      padding: 16,
-                      child: Column(
-                        children: [
-                          infoRow('Your errand', title.text),
-                          const Divider(),
-                          infoRow(
-                            'Service fee (10%, min 5 CY)',
-                            '${money(service)} CY',
-                          ),
-                          if (promo > 0)
-                            infoRow(
-                              'Welcome promo discount',
-                              '-${money(promo)} credits',
-                            ),
-                          infoRow(
-                            'Coins to secure',
-                            '${money(total)} CY',
-                            strong: true,
-                          ),
-                          infoRow(
-                            'Wallet available',
-                            '${money(widget.store.wallet.available)} CY',
-                          ),
-                          infoRow(
-                            'Separate peso purchase budget',
-                            '₱${money(parsedAmount(budget.text))}',
-                            strong: true,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: pale,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.account_balance_wallet_outlined,
-                            color: teal,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: infoRow(
-                              'Coin payment method',
-                              'Errandly Wallet',
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    if (parsedAmount(budget.text) > 0)
-                      PurchasePaymentChoices(
-                        value: budgetPayment,
-                        amount: parsedAmount(budget.text),
-                        onChanged: (v) {
-                          setState(() => budgetPayment = v);
-                          _changed();
-                        },
-                      ),
-                    const SizedBox(height: 16),
-                    note(
-                      'Publishing secures coins from your wallet and the separate peso budget through the selected simulated payment. No real money moves. Both are released only after verified handoff and requester confirmation.',
-                    ),
-                  ],
-                  const SizedBox(height: 16),
-                  _StepActions(
-                    children: [
-                      if (step > 0) ...[
-                        OutlinedButton(
-                          onPressed: () {
-                            FocusScope.of(context).unfocus();
-                            setState(() => step--);
-                            _changed();
-                            revealAfterLayout(
-                              progressHeading.currentContext!,
-                              alignment: 0,
-                            );
-                          },
-                          child: const Text('Back'),
-                        ),
-                      ],
-                      step < 2
-                          ? FilledButton(
-                              key: const ValueKey('post-continue'),
-                              onPressed: next,
-                              child: const Text('Continue'),
-                            )
-                          : AsyncActionButton(
-                              key: const ValueKey('post-publish'),
-                              label: 'Secure payment & publish',
-                              icon: Icons.lock_outline_rounded,
-                              loadingLabel: 'Publishing…',
-                              enabled: !widget.store.busy,
-                              onPressed: publish,
-                            ),
-                    ],
-                  ),
-                ],
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: input(
+              isPickup ? 'Pickup address' : 'Delivery address',
+              isPickup ? pickup : destination,
+              hint: isPickup
+                  ? 'Street, landmark, city'
+                  : 'Where should it arrive?',
+              lines: 3,
+              minLines: 1,
+              suffixIcon: IconButton(
+                tooltip: action,
+                onPressed: _working ? null : () => choosePin(isPickup),
+                icon: const Icon(Icons.map_outlined, size: 20),
               ),
+              onChanged: (_) {
+                setState(() {
+                  if (isPickup) {
+                    pickupPoint = null;
+                  } else {
+                    destinationPoint = null;
+                  }
+                  invalidateRoute();
+                });
+                _changed();
+              },
             ),
           ),
         ],
       ),
-    ),
-  );
-}
+    );
+  }
 
-class _StepActions extends StatelessWidget {
-  const _StepActions({required this.children});
-  final List<Widget> children;
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      if (children.length == 1) return children.single;
-      if (box.maxWidth < MediaQuery.textScalerOf(context).scale(335)) {
-        return Column(
+  List<Widget> locationsStep() => [
+    const SizedBox(key: ValueKey('post-stops')),
+    addressField(true),
+    addressField(false),
+    const Text(
+      'Type an address or use the map icon to search and select a pin.',
+      style: AppText.caption,
+    ),
+    const SizedBox(height: AppSpace.lg),
+    input('Listing area / city', area, hint: 'e.g. Nasugbu, Batangas'),
+    select('Travel / delivery method', transport, travelMethods, (value) {
+      setState(() {
+        transport = value!;
+        invalidateRoute();
+      });
+      _changed();
+      if (_roadMethod) unawaited(calculateRoute());
+    }, key: ValueKey('post-transport-$transport')),
+    input(
+      'Estimated distance (km)',
+      distance,
+      type: const TextInputType.numberWithOptions(decimal: true),
+      validator: (value) {
+        final km = double.tryParse(value ?? '');
+        return km == null || !km.isFinite || km <= 0
+            ? 'Enter a distance greater than zero'
+            : null;
+      },
+      onChanged: (_) {
+        setState(() => invalidateRoute(clearDistance: false));
+        _changed();
+      },
+    ),
+    if (routeWorking)
+      const Padding(
+        padding: EdgeInsets.only(bottom: AppSpace.md),
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [children.last, const SizedBox(height: 8), children.first],
-        );
-      }
-      return Row(
+          children: [
+            LinearProgressIndicator(minHeight: 3),
+            SizedBox(height: AppSpace.sm),
+            Text('Calculating road route…', style: AppText.caption),
+          ],
+        ),
+      ),
+    if (routeError != null)
+      WizardInlineNotice(
+        message: '$routeError You can retry or enter a distance manually.',
+      ),
+    if (distanceSource == 'osrm_driving' && routeSeconds != null) ...[
+      AppSurface(
+        padding: AppSpace.md,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Route estimate', style: AppText.section),
+            const SizedBox(height: AppSpace.xs),
+            Text(
+              '${distanceLabel(parsedAmount(distance.text) * 1000)} · $transport',
+              style: AppText.body,
+            ),
+            Text(
+              'About ${(routeSeconds! / 60).ceil()} min by car',
+              style: AppText.caption,
+            ),
+            if (routeLine.isNotEmpty &&
+                pickupPoint != null &&
+                destinationPoint != null)
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: const Text('Route preview', style: AppText.caption),
+                children: [
+                  SizedBox(
+                    height: 150,
+                    child: ErrandMap(
+                      points: [pickupPoint!, destinationPoint!],
+                      route: routeLine,
+                    ),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ),
+      const SizedBox(height: AppSpace.sm),
+    ],
+    if (_roadMethod && pickupPoint != null && destinationPoint != null)
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: routeWorking ? null : calculateRoute,
+          icon: const Icon(Icons.refresh, size: 18),
+          label: Text(
+            routeError != null ? 'Retry road route' : 'Recalculate route',
+          ),
+        ),
+      ),
+    ExpansionTile(
+      tilePadding: EdgeInsets.zero,
+      title: const Text('About distance estimates', style: AppText.caption),
+      children: [
+        Text(
+          _roadMethod
+              ? 'Road routes calculate automatically when both pins are set. OSRM estimates use car roads; traffic and motorcycle restrictions may differ. Manual addresses remain available in All locations. Add a pickup pin for Nearby discovery.'
+              : 'Enter your estimated trip distance for walking, cycling, transit or shipping. Automatic road estimates support Car and Motorcycle only. Manual addresses remain available in All locations.',
+          style: AppText.caption,
+        ),
+      ],
+    ),
+  ];
+
+  List<Widget> scheduleStep() => [
+    const Text(
+      'Deadline',
+      key: ValueKey('post-deadline'),
+      style: AppText.section,
+    ),
+    const SizedBox(height: AppSpace.sm),
+    choices(
+      const [
+        'In 30 minutes',
+        'In 1 hour',
+        'In 4 hours',
+        'Tomorrow',
+        'In 3 days',
+        'In 1 week',
+        'Choose date & time',
+      ],
+      deadline,
+      chooseDeadline,
+    ),
+    const SizedBox(height: AppSpace.md),
+    Text(
+      'Due ${deadlineAt.year}/${deadlineAt.month}/${deadlineAt.day} · ${timeLabel(deadlineAt)}',
+      key: const ValueKey('post-due-date'),
+      style: AppText.body,
+    ),
+    if (!deadlineAt.isAfter(DateTime.now()))
+      const Text('Choose a future deadline.', style: AppText.caption),
+    const SizedBox(height: AppSpace.md),
+    AppSurface(
+      padding: AppSpace.sm,
+      color: urgent ? AppColors.sage : AppColors.surface,
+      child: SwitchListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+        title: const Text('Urgent errand', style: AppText.section),
+        subtitle: const Text(
+          'Let Runners know this is time-sensitive.',
+          style: AppText.caption,
+        ),
+        value: urgent,
+        onChanged: (value) {
+          setState(() => urgent = value);
+          _changed();
+        },
+      ),
+    ),
+    const SizedBox(height: AppSpace.xl),
+    input(
+      'Special instructions (optional)',
+      instructions,
+      lines: 5,
+      minLines: 2,
+      hint: 'e.g. Message me when you arrive',
+      validator: (_) => null,
+    ),
+  ];
+
+  Widget breakdown() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      infoRow('Purchase budget', '₱${money(parsedAmount(budget.text))}'),
+      infoRow('Runner earnings', '${money(parsedAmount(fee.text))} CY'),
+      infoRow(
+        'Runner cash-out value',
+        '₱${money(WalletRates.pesosForCashOut(parsedAmount(fee.text)))}',
+      ),
+      infoRow('Service fee (10%, min 5 CY)', '${money(service)} CY'),
+      if (promo > 0)
+        infoRow('Welcome promo discount', '-${money(promo)} credits'),
+      const Divider(),
+      infoRow('Coins to secure', '${money(total)} CY', strong: true),
+      infoRow(
+        'Peso budget to secure separately',
+        '₱${money(parsedAmount(budget.text))}',
+        strong: true,
+      ),
+    ],
+  );
+
+  List<Widget> budgetStep() => [
+    const SizedBox(key: ValueKey('post-pricing')),
+    input(
+      'Item / purchase budget (₱)',
+      budget,
+      type: const TextInputType.numberWithOptions(decimal: true),
+      validator: (value) {
+        final amount = double.tryParse(value ?? '');
+        return amount == null || !amount.isFinite || amount < 0
+            ? 'Enter a non-negative budget'
+            : null;
+      },
+      onChanged: (_) => setState(() {}),
+    ),
+    const Text(
+      'Enter 0 when your errand does not need a purchase.',
+      style: AppText.caption,
+    ),
+    const SizedBox(height: AppSpace.lg),
+    input(
+      'Runner payment (CY)',
+      fee,
+      type: const TextInputType.numberWithOptions(decimal: true),
+      validator: (value) {
+        final amount = double.tryParse(value ?? '');
+        return amount == null || !amount.isFinite || amount <= 0
+            ? 'Enter a runner fee greater than zero'
+            : null;
+      },
+      onChanged: (_) => setState(() {}),
+    ),
+    AppSurface(padding: AppSpace.md, child: breakdown()),
+    const SizedBox(height: AppSpace.md),
+    const Text(
+      'Purchase funds stay in pesos, separate from CY. Unused purchase funds return to you after completion.',
+      style: AppText.caption,
+    ),
+  ];
+
+  List<Widget> reviewStep() => [
+    WizardReviewSection(
+      title: 'Errand details',
+      onEdit: () => goTo(0, editing: true),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          children.first,
-          const SizedBox(width: 10),
-          Expanded(child: children.last),
+          Text(title.text.trim(), style: AppText.section),
+          Text(category, style: AppText.caption),
+          const SizedBox(height: AppSpace.sm),
+          Text(description.text.trim(), style: AppText.body),
         ],
-      );
-    },
+      ),
+    ),
+    WizardReviewSection(
+      title: 'Pickup and delivery',
+      onEdit: () => goTo(1, editing: true),
+      child: Column(
+        children: [
+          infoRow('Pickup', pickup.text.trim()),
+          infoRow('Drop-off', destination.text.trim()),
+          infoRow('Listing area', area.text.trim()),
+          infoRow(
+            distanceSource == 'osrm_driving'
+                ? 'Road distance estimate'
+                : 'Manual distance estimate',
+            distanceLabel(parsedAmount(distance.text) * 1000),
+          ),
+          infoRow('Delivery method', transport),
+          if (distanceSource == 'osrm_driving' && routeSeconds != null)
+            infoRow(
+              'Car travel estimate',
+              '${(routeSeconds! / 60).ceil()} min',
+            ),
+        ],
+      ),
+    ),
+    WizardReviewSection(
+      title: 'Schedule and instructions',
+      onEdit: () => goTo(2, editing: true),
+      child: Column(
+        children: [
+          infoRow(
+            'Due',
+            '${deadlineAt.year}/${deadlineAt.month}/${deadlineAt.day} · ${timeLabel(deadlineAt)}',
+          ),
+          infoRow('Urgency', urgent ? 'Urgent' : 'Standard'),
+          infoRow(
+            'Instructions',
+            instructions.text.trim().isEmpty
+                ? 'Message me on arrival, please.'
+                : instructions.text.trim(),
+          ),
+        ],
+      ),
+    ),
+    WizardReviewSection(
+      title: 'Budget',
+      onEdit: () => goTo(3, editing: true),
+      child: breakdown(),
+    ),
+    AppSurface(
+      padding: AppSpace.md,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Errandly Wallet',
+            key: ValueKey('post-payment'),
+            style: AppText.section,
+          ),
+          infoRow(
+            'Available balance',
+            '${money(widget.store.wallet.available)} CY',
+          ),
+          infoRow('Required amount', '${money(total)} CY'),
+          if (widget.store.wallet.available >= total)
+            infoRow(
+              'Balance after posting',
+              '${money(widget.store.wallet.available - total)} CY',
+              strong: true,
+            )
+          else ...[
+            Text(
+              'You need ${money(total - widget.store.wallet.available)} more CY to post.',
+              style: AppText.caption,
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _working
+                    ? null
+                    : () => openWalletAction(context, widget.store),
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Add funds'),
+              ),
+            ),
+          ],
+        ],
+      ),
+    ),
+    const SizedBox(height: AppSpace.lg),
+    if (parsedAmount(budget.text) > 0)
+      PurchasePaymentChoices(
+        value: budgetPayment,
+        amount: parsedAmount(budget.text),
+        onChanged: (value) {
+          setState(() => budgetPayment = value);
+          _changed();
+        },
+      ),
+    const WizardInlineNotice(
+      icon: Icons.shield_outlined,
+      message: 'Confirming secures your CY payment. Funds are released after verified handoff and your confirmation. Purchase-budget payments are simulated; no real money moves.',
+    ),
+  ];
+
+  Widget _footer() {
+    final primary = step == 4
+        ? AsyncActionButton(
+            key: const ValueKey('post-publish'),
+            icon: Icons.lock_outline_rounded,
+            label: 'Confirm and post errand',
+            loadingLabel: 'Posting\u2026',
+            enabled:
+                !_working &&
+                !routeWorking &&
+                widget.store.wallet.available >= total,
+            onPressed: publish,
+          )
+        : FilledButton(
+            key: const ValueKey('post-continue'),
+            onPressed: _working || (step == 1 && routeWorking) ? null : next,
+            child: Text(
+              _reviewEditing
+                  ? 'Return to review'
+                  : step == 3
+                  ? 'Review errand'
+                  : 'Continue',
+            ),
+          );
+    if (step == 0) return primary;
+    final previous = OutlinedButton(
+      onPressed: _working ? null : back,
+      child: const Text('Back'),
+    );
+    if (MediaQuery.textScalerOf(context).scale(13) > 18) {
+      // The fixed header retains Back when enlarged text needs the full footer.
+      return primary;
+    }
+    return Row(
+      children: [
+        previous,
+        const SizedBox(width: AppSpace.sm),
+        Expanded(child: primary),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.store,
+    builder: (context, _) => PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) back();
+      },
+      child: OnboardingScaffold(
+        controller: scroll,
+        onBack: _working ? null : back,
+        backKey: const ValueKey('post-back'),
+        backLabel: step == 0
+            ? 'Save draft and return Home'
+            : 'Previous posting step',
+        headerTitle: const Text('Post an errand', style: AppText.section),
+        headerAction: TextButton(
+          key: const ValueKey('post-save-exit'),
+          onPressed: _working ? null : saveAndExit,
+          child: Text(_leaving ? 'Saving…' : 'Save and exit'),
+        ),
+        headerLabel: 'Step ${step + 1} of 5 · ${stages[step]}',
+        progress: (step + 1) / 5,
+        action: _footer(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_restored)
+              WizardInlineNotice(
+                message: 'Your saved draft has been restored.',
+                icon: Icons.restore,
+                onDismiss: () => setState(() => _restored = false),
+              ),
+            if (_postError != null) WizardInlineNotice(message: _postError!),
+            if (_draftMessage != null)
+              WizardInlineNotice(message: _draftMessage!),
+            Text(
+              const [
+                'What do you need?',
+                'Where should we go?',
+                'When do you need it?',
+                'Set your budget',
+                'Ready to post?',
+              ][step],
+              style: AppText.heading,
+            ),
+            if ([0, 1, 3].contains(step)) ...[
+              const SizedBox(height: AppSpace.sm),
+              Text(
+                {
+                  0: 'Tell nearby Runners what you need help with.',
+                  1: 'Set the locations for your errand.',
+                  3: "Let Runners know how much you're willing to spend.",
+                }[step]!,
+                style: AppText.caption,
+              ),
+            ],
+            const SizedBox(height: AppSpace.xl),
+            AbsorbPointer(
+              absorbing: _working,
+              child: Form(
+                key: form,
+                child: KeyedSubtree(
+                  key: ValueKey('post-step-$step'),
+                  child: Entrance(
+                    duration: AppSize.motion,
+                    offset: 5,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: switch (step) {
+                        0 => detailsStep(),
+                        1 => locationsStep(),
+                        2 => scheduleStep(),
+                        3 => budgetStep(),
+                        _ => reviewStep(),
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpace.md),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: _working ? null : _discardDraft,
+                child: const Text('Discard draft'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
   );
 }

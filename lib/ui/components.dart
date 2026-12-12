@@ -350,6 +350,12 @@ Widget field(
   Widget? trailing,
   String? Function(String?)? validator,
   ValueChanged<String>? onChanged,
+  int? minLines,
+  bool alwaysLabel = true,
+  Widget? prefixIcon,
+  Widget? suffixIcon,
+  Key? fieldKey,
+  EdgeInsets scrollPadding = const EdgeInsets.all(20),
 }) {
   final check =
       validator ??
@@ -365,9 +371,11 @@ Widget field(
             onChanged: onChanged,
           )
         : TextFormField(
+            key: fieldKey,
             controller: controller,
-            minLines: lines > 1 ? 2 : 1,
+            minLines: minLines ?? (lines > 1 ? 2 : 1),
             maxLines: lines,
+            scrollPadding: scrollPadding,
             keyboardType: type,
             onChanged: onChanged,
             validator: check,
@@ -375,10 +383,13 @@ Widget field(
               labelText: label,
               hintText: hint,
               alignLabelWithHint: true,
-              floatingLabelBehavior: FloatingLabelBehavior.always,
+              floatingLabelBehavior: alwaysLabel
+                  ? FloatingLabelBehavior.always
+                  : null,
               prefixText: prefix,
               suffixText: suffix,
-              suffixIcon: trailing,
+              suffixIcon: suffixIcon ?? trailing,
+              prefixIcon: prefixIcon,
               floatingLabelStyle: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,

@@ -1,3 +1,5 @@
+import 'post_helpers.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:errandly/models/entities.dart';
@@ -121,9 +123,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: SingleChildScrollView(
-              child: PostForm(store: s, onPublished: () => published = true),
-            ),
+            body: PostForm(store: s, onPublished: () => published = true),
           ),
         ),
       );
@@ -145,9 +145,11 @@ void main() {
 
       await enter('Errand title', 'Buy supplies');
       await enter('Description', 'Buy one item');
+      await postTap(tester, find.text('Continue'));
       await enter('Pickup address', 'Store');
       await enter('Delivery address', 'Home');
       await enter('Listing area / city', 'Nasugbu');
+      await press('Continue');
       await press('Continue');
       await enter('Item / purchase budget (₱)', '50');
       await enter('Runner payment (CY)', '110');
@@ -155,8 +157,8 @@ void main() {
       expect(find.text('121 CY'), findsOneWidget);
       expect(find.text('₱110'), findsOneWidget);
       expect(find.textContaining('1 CY is used'), findsNothing);
-      await press('Continue');
-      expect(find.text('121 CY'), findsOneWidget);
+      await press('Review errand');
+      expect(find.text('121 CY'), findsNWidgets(2));
       final choices = find.byType(PurchasePaymentChoices);
       expect(choices, findsOneWidget);
       expect(
@@ -175,7 +177,7 @@ void main() {
         findsNothing,
       );
       final before = s.wallet.available;
-      await press('Secure payment & publish');
+      await press('Confirm and post errand');
       expect(published, isTrue);
       expect(s.wallet.available, before - 121);
       expect(s.errands.first.pesoPurchase, isTrue);

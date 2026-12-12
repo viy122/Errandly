@@ -484,7 +484,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     2 => PostForm(
       key: ValueKey('post-${s.currentId}'),
       store: s,
-      onPublished: () => navigate(1),
+      onPublished: () => navigate(0),
+      onExit: () => navigate(0),
     ),
     3 => WalletPage(store: s),
     4 => ProfilePage(
@@ -510,6 +511,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       if (!s.user.verified) return Verification(store: s);
+      if (page == 2 && !s.runnerMode) return content();
       final desktop = box.maxWidth >= 980;
       final requesterHome = page == 0 && !s.runnerMode && s.user.verified;
       final runnerHome = page == 0 && s.runnerMode && s.user.verified;

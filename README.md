@@ -124,7 +124,7 @@ Anna, Maria, and Joshua use the same `demo123` password with their corresponding
 - Welcome, login, registration, simulated reset email, and identity verification.
 - Requester / Runner mode, location filtering and search, all requested category and sort filters, saved errands, and task details.
 - Free-form pickup/delivery addresses, listing-area filters, estimated distances in metres/km, travel methods, and multi-day or custom deadlines.
-- Three-step posting, secured wallet or external simulated payment, acceptance confirmation, progress history, and purchase proof.
+- Five-step posting wizard with saved drafts, editable review, secured CY wallet payment and separate simulated peso purchase funding, followed by acceptance, progress history and purchase proof. See [posting flow and limitations](docs/POSTING_WIZARD.md).
 - Requester-only completion PIN, runner verification, requester confirmation, settlement, and reviews with five rating categories.
 - Separate account wallets, top-ups, reviewed cash-outs, transaction history, pending earnings, and unused-budget refunds.
 - Wallet top-ups open a dedicated page with portrait GCash/Card simulation cards that tilt during swipes, followed by an editable review. Successful credits show a dark receipt screen with paper feeding from a metallic printer slot. Print again replays the animation without another credit. The selected method is saved in wallet history. Pending submissions disable repeat taps, failed submissions stay on review, and reduced-motion settings display the receipt immediately.
@@ -177,7 +177,7 @@ For actual support access, set server-side `ERRANDLY_SUPPORT_USERS` to a comma-s
 
 After five incorrect handoff attempts, the runner's PIN entry locks. The requester can select **Replace handoff PIN** before verified handoff. The old PIN immediately stops working; attempts reset, the new PIN remains requester-only, and replacement has a one-minute cooldown. Replacement cannot bypass requester confirmation or release payment.
 
-Posting autosaves an account-specific draft on this device, including form step, addresses, category, deadline and amounts. Reopening after navigation/refresh restores it; expired deadlines must be changed before publishing. **Discard draft** clears the form with confirmation. Successful posting clears the draft. A saved draft reference makes network retries idempotent, preventing another hold of funds for the same post. Role choices are remembered per account on this device. Drafts do not sync between devices; unavailable device storage displays a save warning.
+Posting autosaves an account-specific draft on this device, including form step, addresses, category, deadline and amounts. Reopening after navigation/refresh restores it; expired deadlines must be changed before publishing. **Save and exit** preserves the draft before returning Home; **Discard draft** removes it after confirmation. The composer hides dashboard navigation and uses five focused steps with sticky actions. Successful posting clears the draft. A saved draft reference makes network retries idempotent, preventing another hold of funds for the same post. Role choices are remembered per account on this device. Drafts do not sync between devices; unavailable device storage displays a save warning.
 
 Run `flutter test test/recovery_test.dart` and `php test/recovery_php_test.php` for cancellation permission, reimbursement, PIN recovery, draft persistence and retry regression checks. The PHP test rolls back all records; it also runs with `ERRANDLY_DEMO=0`.
 

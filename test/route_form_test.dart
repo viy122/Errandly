@@ -66,6 +66,8 @@ Future<ErrandStore> draftStore(FormMaps maps) async {
     preferences: PersonalPreferences(storage: MapDraftStorage()),
   )..demo('anna');
   await s.preferences.saveDraft('anna', {
+    'wizardVersion': 2,
+    'step': 1,
     'fields': [
       'Trip test',
       'Description',
@@ -116,13 +118,10 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: SingleChildScrollView(child: PostForm(store: s, onPublished: () {})),
+            body: PostForm(store: s, onPublished: () {}),
           ),
         ),
       );
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Calculate road route'));
-      await tester.tap(find.text('Calculate road route'));
       await tester.pumpAndSettle();
       final saved = s.preferences.draftFor('anna')!;
       expect(saved['distanceSource'], 'osrm_driving');
@@ -133,12 +132,13 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: SingleChildScrollView(child: PostForm(store: s, onPublished: () {})),
+            body: PostForm(store: s, onPublished: () {}),
           ),
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('Road estimate: 3.225700 km'), findsOneWidget);
+      expect(find.text('Route estimate'), findsOneWidget);
+      expect(find.textContaining('3.23 km'), findsOneWidget);
       final address = find.widgetWithText(TextFormField, 'Pickup address');
       await tester.ensureVisible(address);
       await tester.enterText(address, 'Changed pickup');
@@ -163,14 +163,12 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: SingleChildScrollView(child: PostForm(store: s, onPublished: () {})),
+            body: PostForm(store: s, onPublished: () {}),
           ),
         ),
       );
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Calculate road route'));
-      await tester.tap(find.text('Calculate road route'));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
       final address = find.widgetWithText(TextFormField, 'Pickup address');
       await tester.ensureVisible(address);
       await tester.enterText(address, 'Another pickup');
@@ -179,7 +177,7 @@ void main() {
         const RoadRoute(meters: 9999, seconds: 60, points: []),
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('Road estimate:'), findsNothing);
+      expect(find.text('Route estimate'), findsNothing);
       expect(s.preferences.draftFor('anna')!['fields'][6], '5');
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());

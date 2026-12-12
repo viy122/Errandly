@@ -193,6 +193,9 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('nav-2')));
         await tester.pumpAndSettle();
         expect(find.byType(PostForm), findsOneWidget);
+        expect(find.byKey(const ValueKey('nav-5')), findsNothing);
+        await tester.tap(find.text('Save and exit'));
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('nav-5')));
         await tester.pumpAndSettle();
         expect(find.byType(MessagesPage), findsOneWidget);

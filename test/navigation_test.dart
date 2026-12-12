@@ -104,9 +104,12 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('nav-2')));
       await tester.pumpAndSettle();
       expect(find.byType(PostForm), findsOneWidget);
-      await tester.tap(find.byTooltip('Back to My Errands'));
+      await tester.tap(find.byKey(const ValueKey('post-back')));
       await tester.pumpAndSettle();
-      expect(find.byType(MyErrands), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('dashboard-mode-switch')),
+        findsOneWidget,
+      );
       expect(s.currentId, 'ben');
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());

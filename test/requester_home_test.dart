@@ -221,7 +221,7 @@ void main() {
       expect(find.byKey(const ValueKey('home-post')), findsNothing);
       await tapVisible(tester, find.byKey(const ValueKey('nav-2')));
       expect(find.byType(PostForm), findsOneWidget);
-      await tapVisible(tester, find.byKey(const ValueKey('nav-0')));
+      await tapVisible(tester, find.text('Save and exit'));
       await tapVisible(tester, find.text('View all'));
       expect(find.byType(MyErrands), findsOneWidget);
       await tapVisible(tester, find.byKey(const ValueKey('nav-0')));

@@ -1,3 +1,5 @@
+import 'post_helpers.dart';
+
 import 'package:errandly/state/errand_store.dart';
 import 'package:errandly/state/personal_preferences.dart';
 import 'package:errandly/ui/app.dart';
@@ -49,13 +51,15 @@ void main() {
       await press(find.byKey(const ValueKey('nav-2')));
       await enter('Errand title', 'New request for a runner');
       await enter('Description', 'Deliver a sealed envelope.');
+      await postTap(tester, find.text('Continue'));
       await enter('Pickup address', 'Public pickup place');
       await enter('Delivery address', 'Public delivery place');
       await enter('Listing area / city', 'A new listing area');
       await press(find.text('Continue'));
-      await enter('Item / purchase budget (₱)', '0');
       await press(find.text('Continue'));
-      await press(find.text('Secure payment & publish'));
+      await enter('Item / purchase budget (₱)', '0');
+      await press(find.text('Review errand'));
+      await press(find.text('Confirm and post errand'));
       final posted = s.errands.single;
       expect(posted.available, isTrue);
       expect(posted.ownerId, 'anna');

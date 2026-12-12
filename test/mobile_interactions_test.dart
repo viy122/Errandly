@@ -31,6 +31,16 @@ void main() {
         await tester.pump(const Duration(milliseconds: 35));
         await gesture.up();
         await tester.pump(const Duration(milliseconds: 45));
+        if (i == 2) {
+          expect(find.byType(ErrandlyBottomNavigation), findsNothing);
+          await tester.tap(find.text('Save and exit'));
+          await tester.pumpAndSettle();
+          expect(
+            find.byKey(const ValueKey('dashboard-mode-switch')),
+            findsOneWidget,
+          );
+          continue;
+        }
         expect(
           find.byKey(ValueKey((store.currentId, runner, i))),
           findsOneWidget,

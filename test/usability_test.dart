@@ -68,7 +68,10 @@ void main() {
       expect(find.text('Please enter Description'), findsOneWidget);
       final descriptionY = tester.getTopLeft(input('Description')).dy;
       expect(descriptionY, greaterThanOrEqualTo(66));
-      expect(descriptionY, lessThan(430));
+      expect(
+        descriptionY,
+        lessThan(tester.getTopLeft(find.text('Continue')).dy),
+      );
       expect(
         tester.widget<TextFormField>(input('Errand title')).controller!.text,
         'Keep this draft title',

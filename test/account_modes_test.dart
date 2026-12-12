@@ -159,17 +159,21 @@ void main() {
         'Delivery address': 'Public delivery',
         'Listing area / city': 'Test city',
       }.entries) {
+        if (entry.key == 'Pickup address') {
+          await tapVisible(tester, find.text('Continue'));
+        }
         final field = find.widgetWithText(TextFormField, entry.key);
         await tester.ensureVisible(field);
         await tester.enterText(field, entry.value);
       }
       await tapVisible(tester, find.text('Continue'));
+      await tapVisible(tester, find.text('Continue'));
       await tester.enterText(
         find.widgetWithText(TextFormField, 'Item / purchase budget (₱)'),
         '0',
       );
-      await tapVisible(tester, find.text('Continue'));
-      await tapVisible(tester, find.text('Secure payment & publish'));
+      await tapVisible(tester, find.text('Review errand'));
+      await tapVisible(tester, find.text('Confirm and post errand'));
       final own = store.requests.single;
       final balance = store.wallet.available;
       final ledger = store.transactions.length;

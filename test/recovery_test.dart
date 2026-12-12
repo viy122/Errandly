@@ -214,7 +214,7 @@ void main() {
         'Deliver a sealed package',
       );
       await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.text('Home').last);
+      await tester.tap(find.text('Save and exit'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('nav-2')));
       await tester.pumpAndSettle();

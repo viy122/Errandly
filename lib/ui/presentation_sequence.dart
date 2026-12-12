@@ -186,11 +186,13 @@ extension _Sequence on _LivePresentationState {
   }
 
   List<Cue> get _cues => [
-    // 0:00–0:20. Restore the saved draft and validate both form steps.
+    // 0:00–0:20. Validate each of the five posting-wizard steps.
     (12, () => _focus(_key('nav-2'))),
     (19, () => _navigate(2)),
     (26, () => _focus(_key('post-essentials'), .05)),
+    (40, () => _press('post-continue')),
     (47, () => _focus(_key('post-stops'), .05)),
+    (65, () => _press('post-continue')),
     (72, () => _focus(_key('post-deadline'), .5)),
     (91, () => _focus(_key('post-continue'))),
     (97, () => _press('post-continue')),
@@ -207,7 +209,8 @@ extension _Sequence on _LivePresentationState {
         _success('Published · ${money(run.parcel.total)} CY secured');
       },
     ),
-    (174, () => _focus(_type<CompactErrandCard>())),
+    (174, () => _navigate(1)),
+    (178, () => _focus(_type<CompactErrandCard>())),
     (183, _details),
     (189, () => _focus(_key('secured-summary'), .65)),
 

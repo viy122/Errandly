@@ -1,3 +1,5 @@
+import 'post_helpers.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:errandly/ui/app.dart';
@@ -22,9 +24,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: SingleChildScrollView(
-              child: PostForm(store: s, onPublished: () => published = true),
-            ),
+            body: PostForm(store: s, onPublished: () => published = true),
           ),
         ),
       );
@@ -36,33 +36,29 @@ void main() {
 
       await enter('Errand title', 'Deliver to another province');
       await enter('Description', 'Please deliver the sealed envelope.');
+      await postTap(tester, find.text('Continue'));
       await enter('Pickup address', '123 Sample Street, Quezon City');
       await enter('Delivery address', '456 Sample Road, Cavite');
       await enter('Listing area / city', 'Quezon City to Cavite');
       await enter('Estimated distance (km)', '65');
-      final deadlineField = find.widgetWithText(
-        DropdownButtonFormField<String>,
-        'Deadline',
+      await postTap(tester, find.text('Continue'));
+      await postTap(
+        tester,
+        find.byKey(const ValueKey('post-choice-In 3 days')),
       );
-      await tester.ensureVisible(deadlineField);
-      await tester.pumpAndSettle();
-      await tester.tap(deadlineField);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('In 3 days').last);
-      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Continue'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
       await enter('Item / purchase budget (₱)', '0');
       await enter('Runner payment (CY)', '450');
-      await tester.ensureVisible(find.text('Continue'));
+      await tester.ensureVisible(find.text('Review errand'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Continue'));
+      await tester.tap(find.text('Review errand'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Secure payment & publish'));
+      await tester.ensureVisible(find.text('Confirm and post errand'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Secure payment & publish'));
+      await tester.tap(find.text('Confirm and post errand'));
       await tester.pumpAndSettle();
       expect(published, isTrue);
       final e = s.errands.first;
@@ -222,6 +218,9 @@ void main() {
         'Wallet',
         'Home',
       ]) {
+        if (find.byType(PostForm).evaluate().isNotEmpty) {
+          await postTap(tester, find.text('Save and exit'));
+        }
         await tester.tap(find.text(label).first);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: label);
