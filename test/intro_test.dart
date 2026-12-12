@@ -1,62 +1,85 @@
 import 'package:errandly/ui/intro.dart';
+import 'package:errandly/ui/onboarding.dart';
+import 'package:errandly/state/personal_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-class MemoryIntroPreferences extends IntroPreferences {
-  bool seen = false;
-  bool fail = false;
-  int saves = 0;
+class MemoryGuideStorage implements PreferenceStorage {
+  String? value;
   @override
-  Future<bool> hasSeen() async {
-    if (fail) throw StateError('Storage unavailable');
-    return seen;
-  }
-
+  Future<String?> read() async => value;
   @override
-  Future<void> markSeen() async {
-    saves++;
-    if (fail) throw StateError('Storage unavailable');
-    seen = true;
-  }
+  Future<void> write(String data) async => value = data;
 }
 
-Widget app(MemoryIntroPreferences preferences, {bool reduced = false}) =>
-    MaterialApp(
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(disableAnimations: reduced),
-        child: child!,
-      ),
-      home: IntroGate(
-        preferences: preferences,
-        child: const Scaffold(body: Text('Welcome to the app')),
-      ),
-    );
+Widget app({bool reduced = false}) => MaterialApp(
+  builder: (context, child) => MediaQuery(
+    data: MediaQuery.of(context).copyWith(disableAnimations: reduced),
+    child: child!,
+  ),
+  home: const IntroGate(child: Scaffold(body: Text('Welcome to the app'))),
+);
 
 void main() {
-  testWidgets('skip opens app and does not repeat on next launch', (
+  testWidgets('each launch plays logo but three-step guide appears only once', (
     tester,
   ) async {
-    final preferences = MemoryIntroPreferences();
-    await tester.pumpWidget(app(preferences));
+    final storage = MemoryGuideStorage();
+    Widget launch() => MaterialApp(
+      home: IntroGate(
+        child: OnboardingGate(
+          preferences: PersonalPreferences(storage: storage),
+          child: const Scaffold(body: Text('App ready')),
+        ),
+      ),
+    );
+    await tester.pumpWidget(launch());
+    expect(find.byType(IntroVideo), findsOneWidget);
+    expect(find.byType(OnboardingGuide), findsNothing);
+    await tester.tap(find.text('Skip intro'));
+    await tester.pumpAndSettle();
+    expect(find.text('One account. Two ways to help.'), findsOneWidget);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('₱100 → 100 CY'), findsOneWidget);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('3. Requester confirms'), findsOneWidget);
+    await tester.tap(find.text('Get started'));
+    await tester.pumpAndSettle();
+    expect(find.text('App ready'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(launch());
+    expect(find.byType(IntroVideo), findsOneWidget);
+    await tester.tap(find.text('Skip intro'));
+    await tester.pumpAndSettle();
+    expect(find.byType(OnboardingGuide), findsNothing);
+    expect(find.text('App ready'), findsOneWidget);
+  });
+
+  testWidgets('skip opens app and intro repeats on each fresh launch', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app());
     await tester.pump();
     await tester.pump();
     expect(find.text('Skip intro'), findsOneWidget);
     await tester.tap(find.text('Skip intro'));
     await tester.pumpAndSettle();
     expect(find.text('Welcome to the app'), findsOneWidget);
-    expect(preferences.saves, 1);
     await tester.pumpWidget(const SizedBox());
-    await tester.pumpWidget(app(preferences));
+    await tester.pumpWidget(app());
+    await tester.pump();
+    expect(find.text('Skip intro'), findsOneWidget);
+    expect(find.text('Welcome to the app'), findsNothing);
+    await tester.tap(find.text('Skip intro'));
     await tester.pumpAndSettle();
-    expect(find.text('Skip intro'), findsNothing);
     expect(find.text('Welcome to the app'), findsOneWidget);
   });
 
-  testWidgets('unsupported video automatically enters app with no storage', (
-    tester,
-  ) async {
-    final preferences = MemoryIntroPreferences()..fail = true;
-    await tester.pumpWidget(app(preferences));
+  testWidgets('unsupported video automatically enters app', (tester) async {
+    await tester.pumpWidget(app());
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(seconds: 6));
@@ -68,12 +91,10 @@ void main() {
   testWidgets('reduced motion opens app without playing an intro', (
     tester,
   ) async {
-    final preferences = MemoryIntroPreferences();
-    await tester.pumpWidget(app(preferences, reduced: true));
+    await tester.pumpWidget(app(reduced: true));
     await tester.pumpAndSettle();
     expect(find.text('Welcome to the app'), findsOneWidget);
     expect(find.byType(IntroVideo), findsNothing);
-    expect(preferences.seen, isTrue);
   });
 
   for (final size in [const Size(320, 640), const Size(1440, 900)]) {

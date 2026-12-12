@@ -1,0 +1,6 @@
+# Copy to key.properties locally. Never commit your private keystore or passwords.
+# Relative storeFile paths are resolved from the android directory.
+storeFile=keys/errandly-upload.jks
+storePassword=REPLACE_LOCALLY
+keyAlias=errandly
+keyPassword=REPLACE_LOCALLY

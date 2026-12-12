@@ -217,8 +217,8 @@ class _OnboardingGuideState extends State<OnboardingGuide> {
                           if (step == 1) ...[
                             card(
                               Icons.currency_exchange,
-                              'Different buying and cash-out rates',
-                              'Check the amount you receive before confirming.',
+                              '1 CY = ₱1',
+                              'Minimum ₱100. Cash out earned CY; provider fees are shown before confirmation.',
                             ),
                             const SizedBox(height: 10),
                             card(

@@ -30,7 +30,9 @@ The runner feed has **Nearby** and **All locations** choices. Nearby requires an
 
 **Use my location** requests a fresh high-priority device fix, preserving its timestamp, reported horizontal accuracy and mock-location indicator in memory. Fixes older than two minutes are rejected. Nearby displays a zoomed map, coordinates, accuracy and update time; the blue dot and accuracy circle represent the device reading. **View or refine my location** opens the larger map; **Use my location** recenters even when coordinates have not changed. Unknown or greater-than-100 m accuracy is labeled approximate. Persisted errand pins still contain coordinates only. An Android emulator reports its configured virtual GPS position, not the computer user's physical position: test actual whereabouts on a physical phone with precise location enabled. Accuracy depends on the device, permissions and GPS reception; the app does not guarantee an exact position.
 
-The browser retains its login in session storage across refreshes. Other platforms retain the current login in memory. All platforms load the saved data when they log in again. The API polls every 5 seconds while the app is in the foreground and refreshes immediately after successful changes or returning to the app. If MySQL is unavailable, a retry banner appears; the app does not silently replace database records with mock data.
+The browser remembers its bearer session across browser restarts until logout or server expiry (seven days). Open tabs keep their own active account; use separate browser profiles or an incognito session for independent requester/runner testing. Passwords are never saved. Other platforms retain the current login in memory. All platforms load the saved data when they log in again. Authenticated JSON changes carry a request reference. Lost-response retries reuse that reference, including after a same-tab refresh, so a committed top-up, message or progress change is not applied twice. Successful actions allow a new intentional submission. Run `api/setup.php` after updating to create the request receipt table.
+
+The API polls every 5 seconds while the app is in the foreground and refreshes immediately after successful changes or returning to the app. If MySQL is unavailable, a retry banner appears; the app does not silently replace database records with mock data.
 
 For an entirely disconnected fixture demo, use `--dart-define=DEMO_ONLY=true`. Tests use the in-memory store unless they explicitly construct the API-backed store.
 
@@ -45,9 +47,9 @@ For an entirely disconnected fixture demo, use `--dart-define=DEMO_ONLY=true`. T
 
 ## Logo and opening intro
 
-The shared UI uses locally bundled Manrope weights 400–800 from [Google Fonts](https://github.com/google/fonts/tree/main/ofl/manrope), with its OFL license in `assets/fonts/OFL.txt`. Main text is near black, supporting text is dark gray, and primary controls use solid emerald. Forest-green headers, lime wallet accents, charcoal selections and solid avatar/badge colors give the interface stronger contrast. Shared panels, inputs and buttons have defined borders and compact corner radii; the styles are centralized in `lib/ui/theme.dart` and `lib/ui/components.dart`.
+The shared UI uses locally bundled Manrope weights 400–800 from [Google Fonts](https://github.com/google/fonts/tree/main/ofl/manrope), with its OFL license in `assets/fonts/OFL.txt`. The shared visual system follows the Figma reference: warm off-white backgrounds, forest-green wallet cards with subtle decorative rings, lime selections, white rounded panels, soft borders and restrained shadows. Category-first errand cards retain all requester details, purchase budgets, runner fees and actions. Mobile navigation highlights animate; interactive cards add subtle hover and press feedback, and existing page fades gain a small slide. Added motion respects reduced-motion settings. Existing logo intros, onboarding, top-up cards, receipt printing and handoff animations remain intact. Styles are centralized in `lib/ui/theme.dart` and `lib/ui/components.dart`, with shared wallet and surface-motion widgets. Home metrics share a compact row, routes distinguish pickup from delivery, and the profile identity card appears before account shortcuts. Posting retains all three steps and all fields, with grouped sections and animated progress. Chat retains its existing privacy and send behavior, with responsive message bubbles and stable-key entrance animations that do not replay on each poll. Long validation messages wrap, invalid forms reveal their first failing field, and posting step changes return to the step heading while preserving the draft. Password fields offer a visibility toggle without changing the value. Chat disables blank/whitespace sends and exposes the keyboard Send action; failed sends still retain the draft.
 
-The approved parcel/check symbol and stacked Errandly logo are in `assets/brand`. A silent 5-second H.264 intro is bundled in portrait and landscape under `assets/videos`. It plays once per device/browser, with **Skip intro** and **Continue to Errandly** available throughout. Replay it from the welcome screen or Profile. Reduced-motion settings bypass the first-launch animation; unsupported video playback uses a matching Flutter animation, and a timeout always allows entry to the app. The seen preference is stored locally, independently of account login.
+The approved parcel/check symbol and stacked Errandly logo are in `assets/brand`. A silent 5-second H.264 intro is bundled in portrait and landscape under `assets/videos`. It plays on every fresh app launch, with **Skip intro** and **Continue to Errandly** available throughout. Replay it from the welcome screen or Profile. Reduced-motion settings bypass the first-launch animation; unsupported video playback uses a matching Flutter animation, and a timeout always allows entry to the app. The three-step How it works guide appears after the intro only on the first launch; its completion is stored locally, independently of account login. Later launches play the logo intro and then continue directly into the app.
 
 Web, Android, iOS, macOS and Windows launcher icons use the new symbol. Browser tabs use the matching PNG favicon.
 
@@ -112,7 +114,7 @@ Anna, Maria, and Joshua use the same `demo123` password with their corresponding
 
 ## Mobile design and private inquiries
 
-The phone layout uses a compact green header, a category dropdown with an **All categories** reset choice, rounded errand cards, and bottom sheets for details, acceptance, notifications, and chat. The category dropdown is also used on desktop and Saved errands. Task progress stays compact, with the full timestamp history available on expansion.
+The Home screen uses a light greeting header with a forest-green wallet card. Other pages use compact, page-specific titles and relevant actions, with back buttons on posting and secondary pages. Descriptions, filters and form progress remain in the content; chat keeps its own conversation header. The phone layout includes a category dropdown with an **All categories** reset choice, rounded errand cards, and bottom sheets for details, acceptance, notifications, and chat. The category dropdown is also used on desktop and Saved errands. Task progress stays compact, with the full timestamp history available on expansion.
 
 Runners can privately ask a requester about an available errand before accepting it. Each requester/runner pair has its own inbox thread; accepting the job does not expose other runners' inquiries. Existing assigned-task messages retain their visibility. Run `php api/migrate.php` when updating an existing database to add the private-message recipient field.
 
@@ -126,15 +128,19 @@ First launches show the existing brand intro followed by a skippable three-step 
 
 The six-digit handoff input accepts typed or pasted digits and shows validation errors inline. Verified handoff displays pending-payment feedback; only successful requester confirmation displays payment-release feedback. Login and registration show loading and prevent duplicate submissions. New transitions respect reduced-motion settings.
 
+## Wallet rewards and rates
+
+Eligible new users receive **5 welcome promo credits once after verification**, valid for 30 days and usable only against service fees (maximum 5 per errand). The campaign caps awards at 200 users / 1,000 credits. Promo credits cannot be cashed out or fund purchases. Runner pay is preserved in full. Existing balances and stored fees remain unchanged; unclassified historical funds remain spendable pending reconciliation. See [the wallet model](docs/WALLET_MODEL.md) for settlement, revenue examples and live-payment requirements.
+
 ## Prototype boundaries
 
 Registration uses a general email and identity verification; school enrollment is not required. Location filters come from listing areas and can be searched; custom areas appear when an errand is posted. Addresses remain freely editable. Optional map pins, foreground device location, and OSRM car-road estimates are supported; courier integration is not connected. The demo uses CY and PHP for payments.
 
 The default app persists data in MySQL and restores the browser session after refresh. The disconnected fixture demo resets on refresh. Authentication, actual proof images, saved map pins and route metadata use the PHP API. Payments, identity verification, email, SMS and general report resolution remain simulations. Report evidence still uses sample markers. Password reset simulates sending an email; it does not change an account password. Email features are deferred. Use sample account information during development.
 
-The top-up rate is **₱100 → 110 CY**; cash-out is **110 CY → ₱80**. Runner payments are denominated in CY and the cash-out preview shows the peso payout, rounded to two decimal places. The app and server use separate top-up and cash-out rates. Purchase/service-fee history rows allocate previously secured funds rather than charging a wallet again.
+New transactions use **1 CY = ₱1** in both directions, with a **₱100 minimum** top-up and cash-out. Only released earned CY is withdrawable; top-ups remain spendable. The preview shows the peso payout, rounded to two decimal places, with zero processing fees in test mode. Purchase/service-fee history rows allocate previously secured funds rather than charging a wallet again.
 
-New requests secure **runner payment + 5 CY service fee** from the coin wallet. Their **purchase budget is funded separately in pesos** via a simulated GCash/card payment. On confirmed completion, the runner receives the actual purchase cost as a separate simulated peso reimbursement, with no coin conversion deduction; unused pesos are refunded separately. Cancellation or expiry returns both the secured coins and the full peso budget once. History labels each amount as PHP or CY. These are simulations, not real transfers.
+New requests secure **runner payment + service fee (10% of runner fee, minimum 5 CY), less eligible promo credits** from the coin wallet. Their **purchase budget is funded separately in pesos** via a simulated GCash/card payment. On confirmed completion, the runner receives the actual purchase cost as a separate simulated peso reimbursement, with no coin conversion deduction; unused pesos are refunded separately. Cancellation or expiry returns both the secured coins and the full peso budget once. History labels each amount as PHP, CY or separate promo credits. These are simulations, not real transfers.
 
 Run `C:\xampp\php\php.exe api\migrate.php` once for an existing database (new installations run it through `api\setup.php`). It adds currency, receipt, and private-conversation fields: existing balances, history and older coin-funded errands retain their original settlement/refund terms. New demo databases use the separate peso purchase flow.
 
@@ -184,6 +190,7 @@ C:\xampp\php\php.exe test\purchase_currency_php_test.php
 C:\xampp\php\php.exe test\wallet_rates_php_test.php --database
 C:\xampp\php\php.exe test\transaction_receipts_php_test.php
 C:\xampp\php\php.exe test\private_chat_php_test.php
+C:\xampp\php\php.exe test\business_model_php_test.php
 flutter build web --no-web-resources-cdn
 ```
 
@@ -200,3 +207,11 @@ Choose pickup/drop-off on the map, search a place or address and explicitly pres
 The single mobile Sort button opens a choice sheet; desktop retains its dropdown. `Nearest to me` requests device location only when selected and sorts straight-line distance from that position to each pickup pin. It never sorts by trip length, invents locations for unpinned posts, or sends browsing GPS to the API. Unknown pickup pins appear last. `Shortest trip` sorts pickup-to-drop-off estimates separately. Browsing location stays in memory, can be refreshed explicitly, and clears on account switch/logout. Location denial/offline/timeout does not block ordinary browsing or posting. Android requests foreground coarse/fine location; iOS/macOS have usage descriptions. Web location needs a secure context (HTTPS or localhost). Native runtime permissions and iOS/macOS toolchains need device/platform testing.
 
 Listing-area selection is searchable on both phone and desktop, without restricting free-text posting addresses/cities. Purchase funding uses mutually exclusive GCash/card cards displaying the exact peso budget. The runner/service fee still uses the coin wallet; the payment methods remain explicitly labeled simulations.
+
+## Android app readiness
+
+Native APK sign-in and unresolved JSON mutation references persist using encrypted device storage scoped to the API URL. Logout and expired sessions clear them, including proof-upload expiry. Startup shows connection/session-restore progress; the request timeout allows a cold backend to wake up. Logo playback pauses in the background, and foreground polling resumes with a refresh. Android launcher icons use the existing Errandly symbol; version is 1.0.3+4. Release builds require explicit private signing configuration instead of using debug keys. See [Android build and device checks](docs/ANDROID_TESTING.md).
+
+## Functional audit
+
+See [system readiness](docs/SYSTEM_READINESS.md) for what works, what remains simulated, and phone/deployment limitations. With Apache/MySQL running, tools/check-system.ps1 repeats the local checks. Profile and privacy edits are displayed as saved only after server confirmation; rejected saves preserve the previous profile and the edit draft.

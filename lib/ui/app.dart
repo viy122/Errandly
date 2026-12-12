@@ -12,6 +12,8 @@ import 'details.dart';
 import 'location_picker.dart';
 import 'role_dashboard.dart';
 import 'mobile_header.dart';
+import 'page_header.dart';
+import 'bottom_navigation.dart';
 import 'intro.dart';
 import 'onboarding.dart';
 import 'in_app_alerts.dart';
@@ -38,6 +40,20 @@ class ErrandlyApp extends StatelessWidget {
             children: [
               if (store.databaseBacked && store.busy)
                 const LinearProgressIndicator(minHeight: 3),
+              if (store.api?.storageWarning != null)
+                Material(
+                  color: const Color(0xFFFFE7AB),
+                  child: SafeArea(
+                    bottom: false,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Text(
+                        store.api!.storageWarning!,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ),
+                  ),
+                ),
               if (store.databaseBacked && store.connectionError != null)
                 Material(
                   color: const Color(0xFFFFE7AB),
@@ -70,7 +86,28 @@ class ErrandlyApp extends StatelessWidget {
                   ),
                 ),
               Expanded(
-                child: store.currentId == null
+                child: store.currentId == null && store.initializing
+                    ? const Scaffold(
+                        body: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              CircularProgressIndicator(),
+                              SizedBox(height: 18),
+                              Text('Connecting to Errandly…'),
+                              SizedBox(height: 8),
+                              Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 24),
+                                child: Text(
+                                  'Restoring your session. The first connection may take a minute.',
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : store.currentId == null
                     ? Welcome(store: store)
                     : InAppAlerts(
                         store: store,
@@ -171,13 +208,27 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     setState(() => page = v);
   }
 
+  String get headerTitle => switch (page) {
+    1 => 'My Errands',
+    2 => 'Post an errand',
+    3 => 'Wallet',
+    4 => 'My profile',
+    5 => 'Messages',
+    6 => 'Your saved errands',
+    7 => 'Friends & favorites',
+    8 => 'Notifications',
+    9 => 'Safety center',
+    _ => s.runnerMode ? 'Find errands' : 'Home',
+  };
+  String get backLabel => page == 2 ? 'Back to My Errands' : 'Back to Profile';
+
   int get parentPage => page == 2
       ? 1
       : page >= 6
       ? 4
       : 0;
   int get selectedTab => page == 2
-      ? 1
+      ? 2
       : page >= 6
       ? 4
       : page;
@@ -196,22 +247,18 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   Widget navigation(int i) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 3),
     child: Material(
-      color: page == i ? ink : Colors.transparent,
-      borderRadius: BorderRadius.circular(10),
+      color: page == i ? pale : Colors.transparent,
+      borderRadius: BorderRadius.circular(14),
       child: ListTile(
         key: ValueKey('nav-$i'),
         dense: true,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        leading: Icon(
-          icons[i],
-          size: 21,
-          color: page == i ? Colors.white : muted,
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        leading: Icon(icons[i], size: 21, color: page == i ? forest : muted),
         title: Text(
           names[i],
           style: TextStyle(
             fontSize: 13,
-            color: page == i ? Colors.white : muted,
+            color: page == i ? forest : muted,
             fontWeight: page == i ? FontWeight.w700 : FontWeight.w500,
           ),
         ),
@@ -430,64 +477,11 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         child: Scaffold(
           bottomNavigationBar: desktop
               ? null
-              : SafeArea(
-                  top: false,
-                  child: Container(
-                    height: 72,
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      border: Border(top: BorderSide(color: line)),
-                    ),
-                    child: Row(
-                      children: List.generate(5, (i) {
-                        final target = [0, 1, 5, 3, 4][i];
-                        final label = [
-                          s.runnerMode ? 'Find Errands' : 'Home',
-                          'My Errands',
-                          'Messages',
-                          'Wallet',
-                          'Profile',
-                        ][i];
-                        final selected = selectedTab == target;
-                        return Expanded(
-                          child: Semantics(
-                            button: true,
-                            selected: selected,
-                            label: label,
-                            onTap: () => navigate(target),
-                            excludeSemantics: true,
-                            child: InkWell(
-                              key: ValueKey('nav-$target'),
-                              onTap: () => navigate(target),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    icons[target],
-                                    color: selected ? teal : muted,
-                                    size: 22,
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    label,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      height: 1.2,
-                                      color: selected ? teal : muted,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        );
-                      }),
-                    ),
-                  ),
+              : ErrandlyBottomNavigation(
+                  runnerMode: s.runnerMode,
+                  selected: selectedTab,
+                  onNavigate: (target) =>
+                      target == 2 ? postRequest() : navigate(target),
                 ),
           body: SafeArea(
             bottom: false,
@@ -497,13 +491,46 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                 Expanded(
                   child: Column(
                     children: [
-                      if (!desktop)
+                      if (!desktop && page == 0)
                         MobileHeader(
                           store: s,
                           onProfile: () => navigate(4),
+                          onMessages: s.runnerMode ? null : () => navigate(5),
                           onNotifications: () =>
                               sheet(context, NotificationsSheet(store: s)),
                           onWallet: () => navigate(3),
+                        ),
+                      if (!desktop && page != 0)
+                        SectionPageHeader(
+                          title: headerTitle,
+                          icon: icons[page],
+                          store: s,
+                          onBack: page == 2 || page >= 6
+                              ? () => navigate(parentPage)
+                              : null,
+                          backLabel: backLabel,
+                          onMessages: s.runnerMode ? null : () => navigate(5),
+                          onNotifications: () =>
+                              sheet(context, NotificationsSheet(store: s)),
+                          onAction: page == 4
+                              ? () => openNotificationSettings(context, s)
+                              : page == 3
+                              ? () => openWalletAction(
+                                  context,
+                                  s,
+                                  cashout: s.runnerMode,
+                                )
+                              : null,
+                          actionIcon: page == 4
+                              ? Icons.settings_outlined
+                              : s.runnerMode
+                              ? Icons.north_east
+                              : Icons.add,
+                          actionLabel: page == 4
+                              ? 'Settings'
+                              : s.runnerMode
+                              ? 'Cash out'
+                              : 'Top up',
                         ),
                       if (desktop)
                         Container(
@@ -517,8 +544,27 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                           ),
                           child: Row(
                             children: [
-                              if (s.runnerMode) LocationPicker(store: s),
-                              if (!s.runnerMode) const Tag('REQUESTER'),
+                              if (page == 2 || page >= 6)
+                                IconButton(
+                                  tooltip: backLabel,
+                                  onPressed: () => navigate(parentPage),
+                                  icon: const Icon(Icons.arrow_back),
+                                ),
+                              if (page == 0 && s.runnerMode)
+                                LocationPicker(store: s),
+                              if (page == 0 && !s.runnerMode)
+                                const Tag('REQUESTER'),
+                              if (page != 0)
+                                Semantics(
+                                  header: true,
+                                  child: Text(
+                                    headerTitle,
+                                    style: const TextStyle(
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
                               const Spacer(),
                               const Tag(
                                 'LIVE DEMO',
@@ -552,12 +598,35 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                       Expanded(
                         child: SingleChildScrollView(
                           controller: scroll,
-                          padding: EdgeInsets.all(desktop ? 32 : 14),
+                          padding: EdgeInsets.all(desktop ? 32 : 18),
                           child: Center(
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 1240),
                               child: s.user.verified
                                   ? AnimatedSwitcher(
+                                      transitionBuilder: (child, animation) =>
+                                          FadeTransition(
+                                            opacity: animation,
+                                            child: SlideTransition(
+                                              position:
+                                                  Tween<Offset>(
+                                                    begin:
+                                                        MediaQuery.disableAnimationsOf(
+                                                          context,
+                                                        )
+                                                        ? Offset.zero
+                                                        : const Offset(0, .012),
+                                                    end: Offset.zero,
+                                                  ).animate(
+                                                    CurvedAnimation(
+                                                      parent: animation,
+                                                      curve:
+                                                          Curves.easeOutCubic,
+                                                    ),
+                                                  ),
+                                              child: child,
+                                            ),
+                                          ),
                                       duration: const Duration(
                                         milliseconds: 220,
                                       ),
@@ -567,29 +636,13 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                                           s.runnerMode,
                                           page,
                                         )),
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.stretch,
-                                          children: [
-                                            if (page == 2 || page >= 6)
-                                              Align(
-                                                alignment: Alignment.centerLeft,
-                                                child: TextButton.icon(
-                                                  onPressed: () =>
-                                                      navigate(parentPage),
-                                                  icon: const Icon(
-                                                    Icons.arrow_back,
-                                                    size: 18,
-                                                  ),
-                                                  label: Text(
-                                                    page == 2
-                                                        ? 'Back to My Errands'
-                                                        : 'Back to Profile',
-                                                  ),
-                                                ),
-                                              ),
-                                            content(),
-                                          ],
+                                        child: PageHeadingScope(
+                                          compact: page != 0,
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            children: [content()],
+                                          ),
                                         ),
                                       ),
                                     )

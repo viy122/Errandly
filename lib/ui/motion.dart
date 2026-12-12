@@ -5,7 +5,14 @@ import 'package:flutter/material.dart';
 import 'components.dart';
 
 class Entrance extends StatelessWidget {
-  const Entrance({super.key, required this.child});
+  const Entrance({
+    super.key,
+    required this.child,
+    this.duration = const Duration(milliseconds: 450),
+    this.offset = 22,
+  });
+  final Duration duration;
+  final double offset;
   final Widget child;
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
@@ -15,12 +22,12 @@ class Entrance extends StatelessWidget {
     ),
     duration: MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : const Duration(milliseconds: 450),
+        : duration,
     curve: Curves.easeOutCubic,
     builder: (context, value, child) => Opacity(
       opacity: value,
       child: Transform.translate(
-        offset: Offset(0, (1 - value) * 22),
+        offset: Offset(0, (1 - value) * offset),
         child: child,
       ),
     ),

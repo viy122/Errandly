@@ -86,7 +86,7 @@ void main() {
         } else {
           expect(find.byType(SafetyPage), findsOneWidget);
         }
-        await tester.tap(find.text('Back to Profile'));
+        await tester.tap(find.byTooltip('Back to Profile'));
         await tester.pumpAndSettle();
         expect(find.byType(ProfilePage), findsOneWidget);
       }
@@ -96,7 +96,7 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Post an Errand'));
       await tester.pumpAndSettle();
       expect(find.byType(PostForm), findsOneWidget);
-      await tester.tap(find.text('Back to My Errands'));
+      await tester.tap(find.byTooltip('Back to My Errands'));
       await tester.pumpAndSettle();
       expect(find.byType(MyErrands), findsOneWidget);
       expect(s.currentId, 'ben');

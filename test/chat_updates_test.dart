@@ -51,6 +51,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'I have your parcel.');
+      await tester.pump(); // Rebuild the send button after the composer changes.
       await tester.tap(find.byTooltip('Send message'));
       await tester.pump();
       expect(

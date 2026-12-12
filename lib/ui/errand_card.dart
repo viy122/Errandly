@@ -5,6 +5,7 @@ import '../models/wallet_rates.dart';
 import '../state/errand_store.dart';
 import 'components.dart';
 import 'details.dart';
+import 'layout_widgets.dart';
 
 class ErrandCard extends StatelessWidget {
   const ErrandCard({super.key, required this.store, required this.errand});
@@ -18,13 +19,83 @@ class ErrandCard extends StatelessWidget {
     final eligible =
         store.runnerMode && e.available && e.ownerId != store.currentId;
     return Panel(
-      padding: 16,
+      interactive: true,
+      padding: 18,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Avatar(owner, size: 34),
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    Tag(e.category.toUpperCase()),
+                    if (e.urgent) const Tag('URGENT', color: Color(0xFFAD5743)),
+                    if (!e.available) Tag(e.label, color: muted),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(Icons.schedule, size: 12, color: muted),
+              const SizedBox(width: 4),
+              Text(
+                '${ageMinutes < 0 ? 0 : ageMinutes}m ago',
+                style: const TextStyle(color: muted, fontSize: 10),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            e.title,
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -.4,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            e.description,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 13, color: muted, height: 1.5),
+          ),
+          const SizedBox(height: 10),
+          RoutePreview(
+            pickup: e.pickup,
+            destination: e.destination,
+            distance: distanceLabel(e.distance),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            e.distanceSource == 'osrm_driving'
+                ? 'Trip: car-road estimate'
+                : 'Trip: requester estimate',
+            style: const TextStyle(fontSize: 10, color: muted),
+          ),
+          if (store.browsingPosition != null && e.pickupPoint != null)
+            Text(
+              '${distanceLabel(store.browsingPosition!.metersTo(e.pickupPoint!))} to pickup · straight line',
+              style: const TextStyle(fontSize: 10, color: teal),
+            ),
+          Row(
+            children: [
+              const Icon(Icons.schedule, size: 14, color: muted),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  'Due ${deadlineLabel(e.deadline)}',
+                  style: const TextStyle(fontSize: 11, color: muted),
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 18),
+          Row(
+            children: [
+              Avatar(owner, size: 30),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -57,88 +128,14 @@ class ErrandCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Text(
-                '${ageMinutes < 0 ? 0 : ageMinutes}m ago',
-                style: const TextStyle(color: muted, fontSize: 10),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: [
-              Tag(e.category.toUpperCase()),
-              if (e.urgent) const Tag('URGENT', color: Color(0xFFAD5743)),
-              if (!e.available) Tag(e.label, color: muted),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            e.title,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -.4,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            e.description,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 13, color: muted, height: 1.5),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              const Icon(Icons.location_on_outlined, size: 14, color: teal),
-              const SizedBox(width: 5),
-              Expanded(
-                child: Text(
-                  '${e.pickup} → ${e.destination}',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11, color: ink, height: 1.4),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                distanceLabel(e.distance),
-                style: const TextStyle(fontSize: 11, color: muted),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            e.distanceSource == 'osrm_driving'
-                ? 'Trip: car-road estimate'
-                : 'Trip: requester estimate',
-            style: const TextStyle(fontSize: 10, color: muted),
-          ),
-          if (store.browsingPosition != null && e.pickupPoint != null)
-            Text(
-              '${distanceLabel(store.browsingPosition!.metersTo(e.pickupPoint!))} to pickup · straight line',
-              style: const TextStyle(fontSize: 10, color: teal),
-            ),
-          Row(
-            children: [
-              const Icon(Icons.schedule, size: 14, color: muted),
-              const SizedBox(width: 5),
-              Expanded(
-                child: Text(
-                  'Due ${deadlineLabel(e.deadline)}',
-                  style: const TextStyle(fontSize: 11, color: muted),
-                ),
-              ),
             ],
           ),
           const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: pale,
-              borderRadius: BorderRadius.circular(10),
+              color: canvas,
+              borderRadius: BorderRadius.circular(16),
               border: Border.all(color: line),
             ),
             child: Row(
@@ -178,7 +175,7 @@ class ErrandCard extends StatelessWidget {
                         '${money(e.fee)} CY',
                         style: const TextStyle(
                           fontWeight: FontWeight.w800,
-                          fontSize: 15,
+                          fontSize: 20,
                           color: teal,
                         ),
                       ),
@@ -201,7 +198,7 @@ class ErrandCard extends StatelessWidget {
                   onPressed: () => openDetails(context, store, e),
                   style: FilledButton.styleFrom(
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(14),
                     ),
                     minimumSize: const Size(0, 44),
                   ),

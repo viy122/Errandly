@@ -24,7 +24,7 @@ class TransactionReceipt extends StatelessWidget {
     final e = matches.isEmpty ? null : matches.first;
     final amount = entry.currency == 'PHP'
         ? '₱${money(entry.amount.abs())}'
-        : '${money(entry.amount.abs())} CY';
+        : '${money(entry.amount.abs())} ${entry.currency == 'PRM' ? 'promo credits' : 'CY'}';
     final released = entry.type == 'Runner Earnings';
     final allocation = const {
       'Purchase Budget',
@@ -126,6 +126,10 @@ class TransactionReceipt extends StatelessWidget {
                       amount,
                       strong: true,
                     ),
+                    if (entry.currency == 'PRM')
+                      note(
+                        'Promo credits apply only to service fees. They cannot be withdrawn or used for purchases.',
+                      ),
                     if (entry.pesoAmount != null)
                       infoRow(
                         entry.type == 'Top Up' ? 'Peso payment' : 'Peso payout',
@@ -134,7 +138,7 @@ class TransactionReceipt extends StatelessWidget {
                       ),
                     if (entry.currency == 'CY' && entry.type != 'Cash Out')
                       infoRow(
-                        'At current cash-out rate',
+                        'Peso equivalent (1 CY = ₱1)',
                         '₱${money(WalletRates.pesosForCashOut(entry.amount.abs()))}',
                       ),
                     if (entry.pesoAmount == null &&
@@ -170,6 +174,11 @@ class TransactionReceipt extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       if (entry.type == 'Errand Payment') ...[
+                        if (e.promoDiscount > 0)
+                          infoRow(
+                            'Promo discount',
+                            '-${money(e.promoDiscount)} credits',
+                          ),
                         infoRow('Runner payment secured', '${money(e.fee)} CY'),
                         infoRow(
                           'Service fee secured',

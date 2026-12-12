@@ -88,6 +88,9 @@ Errand errandFromJson(Map<String, dynamic> j, {Errand? existing}) {
         pesoPurchase: j['budgetCurrency'] == 'PHP',
       );
   e
+    ..storedServiceFee = (j['serviceFee'] as num?)?.toDouble() ?? 5
+    ..promoDiscount = (j['promoDiscount'] as num?)?.toDouble() ?? 0
+    ..securedEarnings = (j['securedEarnings'] as num?)?.toDouble() ?? 0
     ..status = ErrandStatus.values.byName(j['status'])
     ..runnerId = j['runnerId']
     ..progress = j['progress']

@@ -510,6 +510,11 @@ class _TaskDetailsState extends State<TaskDetails> {
                     '${money(e.fee)} CY',
                   ),
                   infoRow('Errandly service fee', '${money(e.serviceFee)} CY'),
+                  if (e.promoDiscount > 0)
+                    infoRow(
+                      'Promo discount',
+                      '-${money(e.promoDiscount)} credits',
+                    ),
                   infoRow(
                     'Coins secured',
                     '${money(e.total)} CY',
@@ -964,10 +969,14 @@ class _ChatPanelState extends State<ChatPanel> {
                     children: [
                       Text(
                         other.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       Text(
                         e.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 11, color: muted),
                       ),
                     ],
@@ -981,66 +990,133 @@ class _ChatPanelState extends State<ChatPanel> {
               ],
             ),
             const SizedBox(height: 12),
-            Tag(e.label),
-            const SizedBox(height: 16),
+            Row(
+              children: [
+                Tag(e.label),
+                const SizedBox(width: 10),
+                const Icon(Icons.lock_outline, size: 13, color: muted),
+                const SizedBox(width: 5),
+                const Expanded(
+                  child: Text(
+                    'Private conversation',
+                    style: TextStyle(fontSize: 10, color: muted),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
             const Text(
               'Keep payments and conversations inside Errandly.',
               style: TextStyle(fontSize: 11, color: muted),
             ),
-            const SizedBox(height: 16),
+            const Divider(height: 22),
             Flexible(
               child: SingleChildScrollView(
                 controller: scroll,
                 child: Column(
                   children: [
+                    if (messages.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 24),
+                        child: Column(
+                          children: [
+                            Icon(
+                              Icons.chat_bubble_outline,
+                              size: 26,
+                              color: teal,
+                            ),
+                            SizedBox(height: 8),
+                            Text(
+                              'Start the conversation',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            SizedBox(height: 4),
+                            Text(
+                              'Ask about the errand or confirm the pickup details.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 11, color: muted),
+                            ),
+                          ],
+                        ),
+                      ),
                     for (final m in messages)
-                      Align(
-                        alignment: m.senderId == s.currentId
-                            ? Alignment.centerRight
-                            : Alignment.centerLeft,
-                        child: Container(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          padding: const EdgeInsets.all(12),
-                          constraints: const BoxConstraints(maxWidth: 360),
-                          decoration: BoxDecoration(
-                            color: m.senderId == s.currentId ? teal : canvas,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                s.users[m.senderId]!.firstName,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: m.senderId == s.currentId
-                                      ? Colors.white70
-                                      : teal,
+                      Entrance(
+                        key: ValueKey((
+                          m.errandId,
+                          m.senderId,
+                          m.recipientId,
+                          m.date,
+                          m.text,
+                        )),
+                        duration: const Duration(milliseconds: 220),
+                        offset: 8,
+                        child: Align(
+                          alignment: m.senderId == s.currentId
+                              ? Alignment.centerRight
+                              : Alignment.centerLeft,
+                          child: Container(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.all(12),
+                            constraints: BoxConstraints(
+                              maxWidth: (MediaQuery.sizeOf(context).width * .78)
+                                  .clamp(160.0, 360.0),
+                            ),
+                            decoration: BoxDecoration(
+                              color: m.senderId == s.currentId
+                                  ? forest
+                                  : canvas,
+                              borderRadius: BorderRadius.only(
+                                topLeft: const Radius.circular(18),
+                                topRight: const Radius.circular(18),
+                                bottomLeft: Radius.circular(
+                                  m.senderId == s.currentId ? 18 : 5,
+                                ),
+                                bottomRight: Radius.circular(
+                                  m.senderId == s.currentId ? 5 : 18,
                                 ),
                               ),
-                              const SizedBox(height: 5),
-                              Text(
-                                m.text,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  height: 1.5,
-                                  color: m.senderId == s.currentId
-                                      ? Colors.white
-                                      : ink,
-                                ),
+                              border: Border.all(
+                                color: m.senderId == s.currentId
+                                    ? forest
+                                    : line,
                               ),
-                              const SizedBox(height: 5),
-                              Text(
-                                timeLabel(m.date),
-                                style: TextStyle(
-                                  color: m.senderId == s.currentId
-                                      ? Colors.white70
-                                      : muted,
-                                  fontSize: 9,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  s.users[m.senderId]!.firstName,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: m.senderId == s.currentId
+                                        ? Colors.white70
+                                        : teal,
+                                  ),
                                 ),
-                              ),
-                            ],
+                                const SizedBox(height: 5),
+                                Text(
+                                  m.text,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    height: 1.5,
+                                    color: m.senderId == s.currentId
+                                        ? Colors.white
+                                        : ink,
+                                  ),
+                                ),
+                                const SizedBox(height: 5),
+                                Text(
+                                  timeLabel(m.date),
+                                  style: TextStyle(
+                                    color: m.senderId == s.currentId
+                                        ? Colors.white70
+                                        : muted,
+                                    fontSize: 9,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -1055,6 +1131,8 @@ class _ChatPanelState extends State<ChatPanel> {
                   child: TextField(
                     controller: text,
                     enabled: !sending,
+                    textInputAction: TextInputAction.send,
+                    onChanged: (_) => setState(() {}),
                     onSubmitted: (_) => send(),
                     decoration: const InputDecoration(
                       hintText: 'Write a message…',
@@ -1063,7 +1141,9 @@ class _ChatPanelState extends State<ChatPanel> {
                 ),
                 const SizedBox(width: 8),
                 IconButton.filled(
-                  onPressed: sending || s.busy ? null : () => send(),
+                  onPressed: sending || s.busy || text.text.trim().isEmpty
+                      ? null
+                      : () => send(),
                   tooltip: 'Send message',
                   icon: sending
                       ? const SizedBox(
@@ -1129,14 +1209,42 @@ class MessagesPage extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Panel(
-        padding: 4,
+        padding: 6,
+        interactive: true,
         child: ListTile(
           leading: Avatar(other),
-          title: Text(other.name),
-          subtitle: Text(
-            '${e.title}\n${entries.isEmpty ? 'Start your conversation' : entries.last.text}',
-            maxLines: 2,
+          title: Text(
+            other.name,
+            maxLines: 1,
             overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+          ),
+          subtitle: Padding(
+            padding: const EdgeInsets.only(top: 5),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  e.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: teal,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  entries.isEmpty
+                      ? 'Start your conversation'
+                      : entries.last.text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12, color: muted),
+                ),
+              ],
+            ),
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => openChat(context, store, e, otherId: otherId),

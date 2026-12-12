@@ -5,6 +5,7 @@ import '../models/wallet_rates.dart';
 import '../state/errand_store.dart';
 import 'components.dart';
 import 'details.dart';
+import 'layout_widgets.dart';
 
 String roleStage(Errand errand, bool runner) => switch (errand.status) {
   ErrandStatus.posted => 'Posted',
@@ -77,40 +78,45 @@ class DashboardStats extends StatelessWidget {
   final List<(String, String)> items;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) => Wrap(
-      spacing: 10,
-      runSpacing: 10,
-      children: [
-        for (final item in items)
-          SizedBox(
-            width:
-                (constraints.maxWidth -
-                    (constraints.maxWidth < 480 ? 10 : 20)) /
-                (constraints.maxWidth < 480 ? 2 : 3),
-            child: Panel(
-              padding: 16,
+  Widget build(BuildContext context) => Panel(
+    padding: 14,
+    child: IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            if (i > 0) const VerticalDivider(width: 18),
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    item.$2,
-                    style: const TextStyle(
-                      fontSize: 25,
-                      fontWeight: FontWeight.w800,
-                      color: teal,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      items[i].$2,
+                      style: const TextStyle(
+                        fontSize: 23,
+                        fontWeight: FontWeight.w800,
+                        color: forest,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 5),
                   Text(
-                    item.$1,
-                    style: const TextStyle(fontSize: 12, color: muted),
+                    items[i].$1,
+                    style: const TextStyle(
+                      fontSize: 10,
+                      height: 1.35,
+                      color: muted,
+                    ),
                   ),
                 ],
               ),
             ),
-          ),
-      ],
+          ],
+        ],
+      ),
     ),
   );
 }
@@ -133,6 +139,7 @@ class ErrandSummaryCard extends StatelessWidget {
         ? store.users[e.ownerId]
         : store.users[e.runnerId];
     return Panel(
+      interactive: true,
       padding: 18,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -160,8 +167,8 @@ class ErrandSummaryCard extends StatelessWidget {
             style: const TextStyle(color: muted, fontSize: 12),
           ),
           const SizedBox(height: 12),
-          infoRow('Pickup', e.pickup),
-          infoRow('Deliver to', e.destination),
+          RoutePreview(pickup: e.pickup, destination: e.destination),
+          const SizedBox(height: 8),
           infoRow(
             runner
                 ? 'You earn'

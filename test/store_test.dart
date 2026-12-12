@@ -97,14 +97,14 @@ void main() {
     expect(() => s.rate(e, 5, 'Again', {}), throwsStateError);
   });
   test(
-    'top-up and cash-out apply distinct conversions and reject invalid amounts',
+    'top-up and cash-out apply 1:1 conversion and reject invalid amounts',
     () {
       final s = ErrandStore()..demo();
       s.topUp(100);
-      expect(s.wallet.available, 560);
-      s.cashOut(220, '09171234567');
-      expect(s.wallet.available, 340);
-      expect(s.transactions.first.note, contains('₱160'));
+      expect(s.wallet.available, 550);
+      s.cashOut(200, '09171234567');
+      expect(s.wallet.available, 350);
+      expect(s.transactions.first.note, contains('₱200'));
       expect(() => s.cashOut(400, '09171234567'), throwsStateError);
       expect(() => s.cashOut(double.nan, '09171234567'), throwsStateError);
       expect(() => s.cashOut(10, 'bad'), throwsStateError);

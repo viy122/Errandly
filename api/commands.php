@@ -52,17 +52,29 @@ function command(PDO $db, string $user, string $action, array $data, array $file
         $budgetMethod = textField(['budgetMethod'=>$data['budgetMethod'] ?? 'GCash Simulation'],'budgetMethod',60);
         if (!in_array($budgetMethod,['GCash Simulation','Debit / Card Simulation'],true)) fail('Choose a peso purchase-budget payment method.');
         if ($budget > 0) requireDemo();
-        $total = $fee + 5;
+        $service = service_fee($fee);
         walletLocks($db,[$user]);
+        $promo = min(5.0,$service,promoBalance($db,$user));
+        if (isset($data['quotedServiceFee']) && amount($data,'quotedServiceFee') !== $service) fail('The service fee changed. Review the payment breakdown again.',409);
+        if (isset($data['quotedPromoDiscount']) && amount($data,'quotedPromoDiscount') !== $promo) fail('Your promo balance changed or expired. Review the payment breakdown again.',409);
+        $total = round($fee + $service - $promo,2);
+        $securedEarnings = 0.0;
         if ($method === 'Errandly Wallet') {
-            $balance = query($db,'SELECT available FROM wallets WHERE user_id=?',[$user])->fetchColumn();
+            $w = query($db,'SELECT available,withdrawable FROM wallets WHERE user_id=?',[$user])->fetch();
+            $balance = $w['available'];
+            $securedEarnings = max(0,round($total - ((float)$balance-(float)$w['withdrawable']),2));
             if ((float)$balance < $total) fail('Not enough coins. Top up or choose a simulated payment.');
-            query($db,'UPDATE wallets SET available=available-? WHERE user_id=?',[$total,$user]);
+            query($db,'UPDATE wallets SET available=available-?,withdrawable=withdrawable-? WHERE user_id=?',[$total,$securedEarnings,$user]);
         }
         $id = textField($p,'id',64);
         query($db,'INSERT INTO errands(id,owner_id,title,category,description,pickup,destination,area,transport,instructions,budget,budget_currency,budget_method,fee,distance,deadline,urgent,payment_method) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
             [$id,$user,textField($p,'title',160),textField($p,'category',60),textField($p,'description',10000),textField($p,'pickup'),textField($p,'destination'),textField($p,'area',255),textField($p,'transport',60),textField($p,'instructions',10000,true),$budget,'PHP',$budgetMethod,$fee,$distance,$deadline->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s.u'),!empty($p['urgent']) ? 1 : 0,$method]);
         query($db,'UPDATE errands SET pickup_lat=?,pickup_lon=?,destination_lat=?,destination_lon=?,distance_source=?,route_seconds=? WHERE id=?',[$pickupPoint['lat']??null,$pickupPoint['lon']??null,$destinationPoint['lat']??null,$destinationPoint['lon']??null,$distanceSource,$routeSeconds,$id]);
+        query($db,'UPDATE errands SET service_fee=?,promo_discount=?,secured_earnings=? WHERE id=?',[$service,$promo,$securedEarnings,$id]);
+        if ($promo>0) {
+            query($db,'UPDATE welcome_claims SET remaining=remaining-? WHERE user_id=?',[$promo,$user]);
+            ledger($db,$user,'Promo Used',-$promo,textField($p,'title',160).' • service-fee discount',$id,'PRM');
+        }
         ledger($db,$user,'Errand Payment',-$total,textField($p,'title',160) . ' • ' . $method . ' • secured',$id);
         if ($budget > 0) ledger($db,$user,'Purchase Funding',-$budget,textField($p,'title',160) . ' • ' . $budgetMethod . ' • secured separately',$id,'PHP');
         notice($db,$user,'Errands','Payment secured. Your errand is now posted.',$id);
@@ -161,14 +173,14 @@ function command(PDO $db, string $user, string $action, array $data, array $file
         $fee = (float)$e['fee']; $cost = (float)($e['actual_cost'] ?? $e['budget']); $refund = (float)$e['budget'] - $cost;
         query($db,"UPDATE errands SET progress=7,status='completed' WHERE id=?",[$id]);
         history($db,$id,7);
-        query($db,'UPDATE wallets SET available=available+?,total_earnings=total_earnings+? WHERE user_id=?',[$fee,$fee,$e['runner_id']]);
+        query($db,'UPDATE wallets SET available=available+?,total_earnings=total_earnings+?,withdrawable=withdrawable+? WHERE user_id=?',[$fee,$fee,$fee,$e['runner_id']]);
         ledger($db,$e['runner_id'],'Runner Earnings',$fee,$e['title'],$id);
         $pesoPurchase = $e['budget_currency'] === 'PHP';
         ledger($db,$user,'Purchase Budget',-$cost,$e['title'] . ' • paid from secured funds',$id,$pesoPurchase ? 'PHP' : 'CY');
         if ($pesoPurchase && $cost > 0) ledger($db,$e['runner_id'],'Purchase Reimbursement',$cost,$e['title'] . ' • simulated peso transfer • no conversion fee',$id,'PHP');
-        ledger($db,$user,'Service Fee',-(float)$e['service_fee'],$e['title'] . ' • paid from secured funds',$id);
+        ledger($db,$user,'Service Fee',-((float)$e['service_fee']-(float)$e['promo_discount']),$e['title'] . ' • paid from secured funds',$id);
         if ($refund > 0) {
-            if (!$pesoPurchase) query($db,'UPDATE wallets SET available=available+?,refunds=refunds+? WHERE user_id=?',[$refund,$refund,$user]);
+            if (!$pesoPurchase) { query($db,'UPDATE wallets SET available=available+?,refunds=refunds+? WHERE user_id=?',[$refund,$refund,$user]); restoreEarnings($db,$e,$refund); }
             ledger($db,$user,'Refund',$refund,$e['title'] . ($pesoPurchase ? ' • simulated peso refund' : ' • coin refund'),$id,$pesoPurchase ? 'PHP' : 'CY');
             notice($db,$user,'Wallet','Unused purchase budget was refunded.',$id);
         }
@@ -197,7 +209,7 @@ function command(PDO $db, string $user, string $action, array $data, array $file
         requireDemo(); walletLocks($db,[$user]);
         if ($action === 'topUp') {
             $pesos = amount($data,'pesos',1);
-            if (!in_array($pesos,[50.0,100.0,200.0,500.0],true)) fail('Choose a valid top-up amount.');
+            if (!in_array($pesos,[100.0,200.0,500.0,1000.0],true)) fail('Choose a valid top-up amount.');
             $method = textField(['method'=>$data['method'] ?? 'GCash Simulation'],'method',60);
             if (!in_array($method,['GCash Simulation','Card Simulation'],true)) fail('Choose a valid top-up payment method.');
             $coins = top_up_coins($pesos);
@@ -205,10 +217,10 @@ function command(PDO $db, string $user, string $action, array $data, array $file
             ledger($db,$user,'Top Up',$coins,$method . ' • ₱' . $pesos,null,'CY',$pesos);
             notice($db,$user,'Wallet','Top up simulated. ' . $coins . ' CY added.');
         } else {
-            $coins = amount($data,'coins',0.01);
+            $coins = amount($data,'coins',100);
             if (!preg_match('/^09\d{9}$/',textField($data,'phone',24))) fail('Enter an 11-digit GCash number starting with 09.');
-            if ($coins > (float)query($db,'SELECT available FROM wallets WHERE user_id=?',[$user])->fetchColumn()) fail('Enter an amount within your available balance.');
-            query($db,'UPDATE wallets SET available=available-? WHERE user_id=?',[$coins,$user]);
+            if ($coins > (float)query($db,'SELECT LEAST(available,withdrawable) FROM wallets WHERE user_id=?',[$user])->fetchColumn()) fail('Cash out at least 100 CY, within your withdrawable earnings.');
+            query($db,'UPDATE wallets SET available=available-?,withdrawable=withdrawable-? WHERE user_id=?',[$coins,$coins,$user]);
             $pesos = cash_out_pesos($coins);
             ledger($db,$user,'Cash Out',-$coins,'Simulated GCash • ₱' . $pesos,null,'CY',$pesos);
             notice($db,$user,'Wallet','Cash out simulated: ₱' . $pesos . '.');
@@ -264,6 +276,7 @@ function command(PDO $db, string $user, string $action, array $data, array $file
         $p = $data['profile'] ?? [];
         if (empty($p['emailVerified']) || empty($p['phoneVerified']) || empty($p['idVerified'])) fail('Complete all three verification steps first.');
         query($db,'UPDATE users SET verified=1,email_verified=1,phone_verified=1,id_verified=1 WHERE id=?',[$user]);
+        grantWelcome($db,$user);
         notice($db,$user,'Errands','Your account verification was simulated. Welcome to Errandly!');
     } elseif ($action === 'read') {
         $ids = $data['ids'] ?? [];

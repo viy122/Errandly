@@ -96,7 +96,20 @@ class ErrandStore extends ChangeNotifier {
   String? connectionError;
   bool get databaseBacked => api != null;
 
+  bool initializing = false;
   Future<void> initialize() async {
+    if (initializing) return;
+    initializing = true;
+    notifyListeners();
+    try {
+      await _initialize();
+    } finally {
+      initializing = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  Future<void> _initialize() async {
     await preferences.load();
     if (api == null) {
       if (currentId != null) {
@@ -106,6 +119,7 @@ class ErrandStore extends ChangeNotifier {
       return;
     }
     await quietly(() async {
+      await api!.restoreSession();
       await _perform('health');
       if (api!.token != null) {
         await _perform('state');
@@ -143,7 +157,10 @@ class ErrandStore extends ChangeNotifier {
       }
     } on StateError catch (e) {
       connectionError = e.message;
-      if (api!.token == null && action == 'state') currentId = null;
+      if (api!.token == null) {
+        currentId = null;
+        _resetBrowseLocation();
+      }
       rethrow;
     } finally {
       busy = false;
@@ -160,8 +177,20 @@ class ErrandStore extends ChangeNotifier {
     }
   }
 
-  FutureOr<void> saveProfile() {
-    if (api != null) return _perform('profile', {'profile': profileJson(user)});
+  FutureOr<void> saveProfile({Map<String, dynamic> changes = const {}}) {
+    final profile = {...profileJson(user), ...changes};
+    // Keep the visible profile unchanged until the server confirms the save.
+    if (api != null) return _perform('profile', {'profile': profile});
+    user
+      ..name = profile['name'] as String
+      ..email = profile['email'] as String
+      ..phone = profile['phone'] as String
+      ..bio = profile['bio'] as String
+      ..location = profile['location'] as String
+      ..photo = profile['photo'] as bool
+      ..locationAllowed = profile['locationAllowed'] as bool
+      ..phonePrivacy = profile['phonePrivacy'] as String
+      ..emailPrivacy = profile['emailPrivacy'] as String;
     notifyListeners();
   }
 
@@ -210,10 +239,17 @@ class ErrandStore extends ChangeNotifier {
     }
     wallets.clear();
     final w = state['wallet'];
-    wallets[currentId!] = Wallet(
-      (w['available'] as num).toDouble(),
-      totalEarnings: (w['totalEarnings'] as num).toDouble(),
-    )..refunds = (w['refunds'] as num).toDouble();
+    wallets[currentId!] =
+        Wallet(
+            (w['available'] as num).toDouble(),
+            totalEarnings: (w['totalEarnings'] as num).toDouble(),
+            withdrawable: (w['withdrawable'] as num?)?.toDouble() ?? 0,
+            promo: (w['promo'] as num?)?.toDouble() ?? 0,
+          )
+          ..refunds = (w['refunds'] as num).toDouble()
+          ..promoExpiresAt = DateTime.tryParse(
+            w['promoExpiresAt'] as String? ?? '',
+          )?.toLocal();
     transactions.clear();
     for (final j in state['transactions'] as List) {
       transactions.add(
@@ -395,18 +431,28 @@ class ErrandStore extends ChangeNotifier {
 
   FutureOr<void> logout() {
     if (api != null) {
-      return _perform('logout').then((_) {
-        api!.clearSession();
-        currentId = null;
-        _resetBrowseLocation();
-        preferredRunnerId = null;
-        notifyListeners();
-      });
+      if (busy) throw StateError('A change is still saving. Please wait.');
+      return _logout();
     }
     preferredRunnerId = null;
     currentId = null;
     _resetBrowseLocation();
     notifyListeners();
+  }
+
+  Future<void> _logout() async {
+    try {
+      await _perform('logout');
+    } on StateError {
+      connectionError = 'Signed out on this browser. The server could not be reached to end the remote session.';
+    } finally {
+      api!.clearSession();
+      await api!.flushSession();
+      currentId = null;
+      _resetBrowseLocation();
+      preferredRunnerId = null;
+      notifyListeners();
+    }
   }
 
   void setMode(bool runner) {
@@ -453,6 +499,27 @@ class ErrandStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  final Set<String> _welcomeEligible = {},
+      _welcomeIdentities = {},
+      _welcomeClaimed = {};
+  void _restorePromoAndEarnings(Errand e, double refund) {
+    final w = wallets[e.ownerId]!;
+    w.withdrawable += e.securedEarnings < refund ? e.securedEarnings : refund;
+    if (e.promoDiscount > 0 &&
+        w.promoExpiresAt != null &&
+        w.promoExpiresAt!.isAfter(DateTime.now())) {
+      w.promo += e.promoDiscount;
+      entry(
+        e.ownerId,
+        'Promo Restored',
+        e.promoDiscount,
+        '${e.title} • cancellation/expiry',
+        errandId: e.id,
+        currency: 'PRM',
+      );
+    }
+  }
+
   FutureOr<void> register(UserProfile student) {
     if (api != null) {
       return _perform('register', {
@@ -467,6 +534,7 @@ class ErrandStore extends ChangeNotifier {
     }
     users[student.id] = student;
     wallets[student.id] = Wallet(0);
+    _welcomeEligible.add(student.id);
     currentId = student.id;
     notifyListeners();
   }
@@ -477,6 +545,27 @@ class ErrandStore extends ChangeNotifier {
       throw StateError('Complete all three verification steps first.');
     }
     user.verified = true;
+    final email = user.email.trim().toLowerCase();
+    final phone = user.phone
+        .replaceAll(RegExp(r'\D'), '')
+        .replaceFirst(RegExp(r'^0'), '63');
+    if (_welcomeEligible.contains(currentId) &&
+        !_welcomeClaimed.contains(currentId) &&
+        _welcomeClaimed.length < 200 &&
+        !_welcomeIdentities.contains(email) &&
+        !_welcomeIdentities.contains(phone)) {
+      _welcomeClaimed.add(currentId!);
+      _welcomeIdentities.addAll([email, phone]);
+      wallet.promo = 5;
+      wallet.promoExpiresAt = DateTime.now().add(const Duration(days: 30));
+      entry(
+        currentId!,
+        'Welcome Reward',
+        5,
+        'Service-fee discount only; expires in 30 days',
+        currency: 'PRM',
+      );
+    }
     notice(
       currentId!,
       'Errands',
@@ -546,6 +635,8 @@ class ErrandStore extends ChangeNotifier {
     if (api != null) {
       return _perform('post', {
         'errand': errandJson(e),
+        'quotedServiceFee': e.serviceFee,
+        'quotedPromoDiscount': e.promoDiscount,
         'method': method,
         'budgetMethod': budgetMethod,
         'preferredRunnerId': preferredRunnerId,
@@ -589,13 +680,29 @@ class ErrandStore extends ChangeNotifier {
         !e.deadline.isAfter(DateTime.now())) {
       throw StateError('Check your budget, fee, and future deadline.');
     }
+    e.promoDiscount = wallet.activePromo.clamp(0, 5).toDouble();
     if (method == 'Errandly Wallet') {
       if (wallet.available < e.total) {
         throw StateError(
           'Not enough coins. Top up or choose a simulated payment.',
         );
       }
+      e.securedEarnings = (e.total - (wallet.available - wallet.withdrawable))
+          .clamp(0, e.total)
+          .toDouble();
+      wallet.withdrawable -= e.securedEarnings;
       wallet.available -= e.total;
+    }
+    wallet.promo -= e.promoDiscount;
+    if (e.promoDiscount > 0) {
+      entry(
+        currentId!,
+        'Promo Used',
+        -e.promoDiscount,
+        '${e.title} • service-fee discount',
+        errandId: e.id,
+        currency: 'PRM',
+      );
     }
     entry(
       currentId!,
@@ -721,6 +828,10 @@ class ErrandStore extends ChangeNotifier {
       _hydrate(result['state'] as Map<String, dynamic>);
     } on StateError catch (error) {
       connectionError = error.message;
+      if (api!.token == null) {
+        currentId = null;
+        _resetBrowseLocation();
+      }
       rethrow;
     } finally {
       busy = false;
@@ -840,6 +951,7 @@ class ErrandStore extends ChangeNotifier {
     final runner = wallets[e.runnerId]!;
     runner.available += e.fee;
     runner.totalEarnings += e.fee;
+    runner.withdrawable += e.fee;
     entry(e.runnerId!, 'Runner Earnings', e.fee, e.title, errandId: e.id);
     entry(
       e.ownerId,
@@ -862,13 +974,17 @@ class ErrandStore extends ChangeNotifier {
     entry(
       e.ownerId,
       'Service Fee',
-      -e.serviceFee,
+      -(e.serviceFee - e.promoDiscount),
       '${e.title} • paid from secured funds',
       errandId: e.id,
     );
     if (e.refund > 0) {
       if (!e.pesoPurchase) {
         wallets[e.ownerId]!.available += e.refund;
+        final w = wallets[e.ownerId]!;
+        w.withdrawable += e.securedEarnings < e.refund
+            ? e.securedEarnings
+            : e.refund;
         wallets[e.ownerId]!.refunds += e.refund;
       }
       entry(
@@ -1044,6 +1160,7 @@ class ErrandStore extends ChangeNotifier {
       e.cancelRefundPurchase = purchaseRefund;
       e.cancelRunnerPayment = compensation;
       wallets[e.ownerId]!.available += coins;
+      _restorePromoAndEarnings(e, coins);
       wallets[e.ownerId]!.refunds += coins;
       entry(
         e.ownerId,
@@ -1084,6 +1201,7 @@ class ErrandStore extends ChangeNotifier {
       if (compensation > 0) {
         wallets[e.runnerId]!.available += compensation;
         wallets[e.runnerId]!.totalEarnings += compensation;
+        wallets[e.runnerId]!.withdrawable += compensation;
         entry(
           e.runnerId!,
           'Runner Earnings',
@@ -1124,6 +1242,7 @@ class ErrandStore extends ChangeNotifier {
   void _refund(Errand e, ErrandStatus status) {
     e.status = status;
     wallets[e.ownerId]!.available += e.total;
+    _restorePromoAndEarnings(e, e.total);
     wallets[e.ownerId]!.refunds += e.total;
     entry(
       e.ownerId,
@@ -1176,7 +1295,7 @@ class ErrandStore extends ChangeNotifier {
     if (api != null) {
       return _perform('topUp', {'pesos': pesos, 'method': method});
     }
-    if (![50, 100, 200, 500].contains(pesos)) {
+    if (![100, 200, 500, 1000].contains(pesos)) {
       throw StateError('Choose a valid top-up amount.');
     }
     final coins = WalletRates.coinsForTopUp(pesos);
@@ -1200,13 +1319,19 @@ class ErrandStore extends ChangeNotifier {
     if (api != null) {
       return _perform('cashOut', {'coins': coins, 'phone': phone});
     }
-    if (!coins.isFinite || coins <= 0 || coins > wallet.available) {
-      throw StateError('Enter an amount within your available balance.');
+    if (!coins.isFinite ||
+        coins < 100 ||
+        coins > wallet.withdrawable ||
+        coins > wallet.available) {
+      throw StateError(
+        'Cash out at least 100 CY, within your withdrawable earnings.',
+      );
     }
     if (!RegExp(r'^09\d{9}$').hasMatch(phone)) {
       throw StateError('Enter an 11-digit GCash number starting with 09.');
     }
     wallet.available -= coins;
+    wallet.withdrawable -= coins;
     entry(
       currentId!,
       'Cash Out',
@@ -1392,6 +1517,7 @@ class ErrandStore extends ChangeNotifier {
       wallets[id] = Wallet(
         id == 'ben' ? 450 : 1500,
         totalEarnings: id == 'ben' ? 1280 : 420,
+        withdrawable: id == 'ben' ? 200 : 100,
       );
     }
     final rows = [
@@ -1546,6 +1672,7 @@ class ErrandStore extends ChangeNotifier {
         postedAt: DateTime.now().subtract(Duration(minutes: 4 + i * 3)),
       );
       errands.add(e);
+      e.storedServiceFee = 5;
       wallets[e.ownerId]!.available -= e.total;
       entry(e.ownerId, 'Errand Payment', -e.total, '${e.title} • secured');
       if (e.budget > 0) {
@@ -1562,7 +1689,7 @@ class ErrandStore extends ChangeNotifier {
     friends['anna'] = {'ben'};
     friends['maria'] = {'ben'};
     favorites['ben'] = {'anna'};
-    entry('ben', 'Top Up', 110, 'GCash simulation');
+    entry('ben', 'Top Up', 100, 'GCash simulation');
     entry('ben', 'Runner Earnings', 40, 'Delivered a notebook');
     notice(
       'ben',

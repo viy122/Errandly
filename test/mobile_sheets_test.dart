@@ -70,6 +70,7 @@ void main() {
     await tester.pumpAndSettle();
     final input = find.byType(TextField);
     await tester.enterText(input, 'Can I pick this up now?');
+    await tester.pump(); // Rebuild the send button after the composer changes.
     expect(
       tester.getBottomRight(find.byTooltip('Send message')).dy,
       lessThanOrEqualTo(553),

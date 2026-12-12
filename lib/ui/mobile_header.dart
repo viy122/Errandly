@@ -4,6 +4,8 @@ import '../models/entities.dart';
 import '../state/errand_store.dart';
 import 'components.dart';
 import 'location_picker.dart';
+import 'surface_motion.dart';
+import 'wallet_surface.dart';
 
 class MobileHeader extends StatelessWidget {
   const MobileHeader({
@@ -12,18 +14,17 @@ class MobileHeader extends StatelessWidget {
     required this.onProfile,
     required this.onNotifications,
     required this.onWallet,
+    this.onMessages,
   });
   final ErrandStore store;
   final VoidCallback onProfile, onNotifications, onWallet;
+  final VoidCallback? onMessages;
 
   @override
   Widget build(BuildContext context) => Container(
     key: const ValueKey('mobile-header'),
-    padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-    decoration: const BoxDecoration(
-      color: forest,
-      borderRadius: BorderRadius.vertical(bottom: Radius.circular(18)),
-    ),
+    padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
+    decoration: const BoxDecoration(color: canvas),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -45,8 +46,8 @@ class MobileHeader extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
+                      color: ink,
+                      fontSize: 19,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -66,7 +67,7 @@ class MobileHeader extends StatelessWidget {
                           const Icon(
                             Icons.location_on_outlined,
                             size: 13,
-                            color: Colors.white70,
+                            color: muted,
                           ),
                           const SizedBox(width: 3),
                           Flexible(
@@ -79,7 +80,7 @@ class MobileHeader extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                color: Colors.white70,
+                                color: muted,
                                 fontSize: 10,
                               ),
                             ),
@@ -88,7 +89,7 @@ class MobileHeader extends StatelessWidget {
                             const Icon(
                               Icons.expand_more,
                               size: 14,
-                              color: Colors.white70,
+                              color: muted,
                             ),
                         ],
                       ),
@@ -97,7 +98,18 @@ class MobileHeader extends StatelessWidget {
                 ],
               ),
             ),
-            const Brand(light: true, size: 34),
+            const Brand(size: 28),
+            if (onMessages != null)
+              IconButton(
+                key: const ValueKey('nav-5'),
+                tooltip: 'Messages',
+                onPressed: onMessages,
+                icon: const Icon(
+                  Icons.chat_bubble_outline,
+                  color: forest,
+                  size: 22,
+                ),
+              ),
             IconButton(
               tooltip: 'Notifications',
               onPressed: onNotifications,
@@ -105,7 +117,7 @@ class MobileHeader extends StatelessWidget {
                 isLabelVisible: store.hasUnreadAlerts,
                 child: const Icon(
                   Icons.notifications_none,
-                  color: Colors.white,
+                  color: forest,
                   size: 23,
                 ),
               ),
@@ -113,50 +125,75 @@ class MobileHeader extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 10),
-        Material(
-          color: lime,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: const BorderSide(color: lime),
-          ),
-          child: InkWell(
-            onTap: onWallet,
-            borderRadius: BorderRadius.circular(12),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Wallet balance',
-                          style: TextStyle(color: forest, fontSize: 10),
+        SurfaceMotion(
+          child: WalletSurface(
+            padding: EdgeInsets.zero,
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                onTap: onWallet,
+                borderRadius: BorderRadius.circular(24),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: const BoxDecoration(
+                          color: lime,
+                          shape: BoxShape.circle,
                         ),
-                        Text(
-                          '${money(store.wallet.available)} CY',
+                        child: const Icon(
+                          Icons.account_balance_wallet_outlined,
+                          color: forest,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Wallet balance',
+                              style: TextStyle(
+                                color: Color(0xFFD5E4D4),
+                                fontSize: 10,
+                              ),
+                            ),
+                            Text(
+                              '${money(store.wallet.available)} CY',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 23,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -.6,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Flexible(
+                        child: Text(
+                          store.runnerMode
+                              ? '${store.runnerOpportunities.length} available errands'
+                              : '${store.requests.where((e) => !e.terminal).length} active requests',
+                          textAlign: TextAlign.right,
                           style: const TextStyle(
-                            color: ink,
-                            fontSize: 23,
-                            fontWeight: FontWeight.w800,
+                            color: Color(0xFFD5E4D4),
+                            fontSize: 10,
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: 8),
+                      const Icon(Icons.chevron_right, color: lime, size: 18),
+                    ],
                   ),
-                  Flexible(
-                    child: Text(
-                      store.runnerMode
-                          ? '${store.runnerOpportunities.length} available errands'
-                          : '${store.requests.where((e) => !e.terminal).length} active requests',
-                      textAlign: TextAlign.right,
-                      style: const TextStyle(color: forest, fontSize: 11),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  const Icon(Icons.chevron_right, color: forest, size: 16),
-                ],
+                ),
               ),
             ),
           ),

@@ -62,8 +62,8 @@ try {
     command($db,'anna','cancel',['errandId'=>$post['errand']['id'],'reason'=>'Test cancellation']);
     rejects(fn()=>command($db,'anna','cancel',['errandId'=>$post['errand']['id'],'reason'=>'Again']),'Duplicate refund must fail.');
     command($db,'ben','topUp',['pesos'=>100]);
-    command($db,'ben','cashOut',['coins'=>110,'phone'=>'09171234567']);
-    check((float)query($db,'SELECT available FROM wallets WHERE user_id=?',['ben'])->fetchColumn()===$ben+40,'Top-up and cash-out amounts must balance.');
+    rejects(fn()=>command($db,'ben','cashOut',['coins'=>100,'phone'=>'09171234567']),'Top-up funds cannot create withdrawable earnings.');
+    check((float)query($db,'SELECT available FROM wallets WHERE user_id=?',['ben'])->fetchColumn()===$ben+140,'Top-up and cash-out amounts must balance.');
     rejects(fn()=>command($db,'ben','cashOut',['coins'=>1000000,'phone'=>'09171234567']),'Insufficient funds must fail.');
     command($db,'ben','report',['reason'=>'Test','description'=>'Test report','evidence'=>true]);
     check(count(snapshot($db,'ben')['reports']) > 0,'Reports must persist.');

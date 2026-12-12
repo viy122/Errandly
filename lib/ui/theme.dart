@@ -11,7 +11,8 @@ ThemeData errandlyTheme() {
       seedColor: teal,
       primary: teal,
       onPrimary: Colors.white,
-      secondary: teal,
+      secondary: lime,
+      onSecondary: forest,
       surface: Colors.white,
       onSurface: ink,
       onSurfaceVariant: muted,
@@ -21,11 +22,11 @@ ThemeData errandlyTheme() {
   );
   final text = base.textTheme.apply(bodyColor: ink, displayColor: ink);
   final buttonShape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(12),
+    borderRadius: BorderRadius.circular(16),
   );
   OutlineInputBorder inputBorder(Color color, [double width = 1]) =>
       OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         borderSide: BorderSide(color: color, width: width),
       );
   return base.copyWith(
@@ -44,6 +45,25 @@ ThemeData errandlyTheme() {
       labelLarge: text.labelLarge!.copyWith(fontWeight: FontWeight.w700),
     ),
     dividerColor: line,
+    progressIndicatorTheme: const ProgressIndicatorThemeData(
+      color: teal,
+      linearTrackColor: pale,
+      borderRadius: BorderRadius.all(Radius.circular(8)),
+    ),
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(
+        color: forest,
+        borderRadius: BorderRadius.circular(10),
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: forest,
+      contentTextStyle: const TextStyle(
+        color: Colors.white,
+        fontFamily: 'Manrope',
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
     dividerTheme: const DividerThemeData(color: line, thickness: 1),
     iconTheme: const IconThemeData(color: ink),
     filledButtonTheme: FilledButtonThemeData(
@@ -85,6 +105,7 @@ ThemeData errandlyTheme() {
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
+      errorMaxLines: 3,
       filled: true,
       fillColor: Colors.white,
       contentPadding: const EdgeInsets.all(16),
@@ -106,24 +127,24 @@ ThemeData errandlyTheme() {
       prefixIconColor: muted,
       suffixIconColor: muted,
       border: inputBorder(line),
-      enabledBorder: inputBorder(const Color(0xFF889D92)),
+      enabledBorder: inputBorder(line),
       focusedBorder: inputBorder(teal, 2),
       errorBorder: inputBorder(base.colorScheme.error),
       focusedErrorBorder: inputBorder(base.colorScheme.error, 2),
     ),
     chipTheme: ChipThemeData(
       backgroundColor: Colors.white,
-      selectedColor: ink,
-      checkmarkColor: Colors.white,
+      selectedColor: lime,
+      checkmarkColor: forest,
       side: const BorderSide(color: line),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       labelStyle: const TextStyle(
         color: ink,
         fontFamily: 'Manrope',
         fontWeight: FontWeight.w600,
       ),
       secondaryLabelStyle: const TextStyle(
-        color: Colors.white,
+        color: forest,
         fontFamily: 'Manrope',
         fontWeight: FontWeight.w700,
       ),
@@ -147,7 +168,7 @@ ThemeData errandlyTheme() {
     dialogTheme: DialogThemeData(
       backgroundColor: Colors.white,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(24),
         side: const BorderSide(color: line),
       ),
     ),
@@ -159,7 +180,7 @@ ThemeData errandlyTheme() {
         fontSize: 13,
       ),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         side: const BorderSide(color: line),
       ),
     ),

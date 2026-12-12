@@ -1,86 +1,36 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 
 import 'components.dart';
 
-class IntroPreferences {
-  static const key = 'errandly_intro_seen_v1';
-  Future<bool> hasSeen() async =>
-      await SharedPreferencesAsync().getBool(key) ?? false;
-  Future<void> markSeen() => SharedPreferencesAsync().setBool(key, true);
-}
-
-/// The welcome screen appears immediately after a completed or skipped intro.
+/// Plays the logo intro once per app launch, before first-run onboarding.
 class IntroGate extends StatefulWidget {
-  const IntroGate({
-    super.key,
-    required this.child,
-    this.enabled = true,
-    this.preferences,
-  });
+  const IntroGate({super.key, required this.child, this.enabled = true});
   final Widget child;
   final bool enabled;
-  final IntroPreferences? preferences;
 
   @override
   State<IntroGate> createState() => _IntroGateState();
 }
 
 class _IntroGateState extends State<IntroGate> {
-  late final preferences = widget.preferences ?? IntroPreferences();
-  bool? _seen;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.enabled) {
-      unawaited(_load());
-    } else {
-      _seen = true;
-    }
-  }
-
-  Future<void> _load() async {
-    var seen = false;
-    try {
-      seen = await preferences.hasSeen().timeout(const Duration(seconds: 1));
-    } catch (_) {
-      // Storage restrictions must never prevent entering the app.
-    }
-    if (mounted && _seen != true) setState(() => _seen = seen);
-  }
+  bool _finished = false;
 
   void _finish() {
-    if (_seen == true) return;
-    setState(() => _seen = true);
-    unawaited(_save());
-  }
-
-  Future<void> _save() async {
-    try {
-      await preferences.markSeen().timeout(const Duration(seconds: 1));
-    } catch (_) {
-      // A private browser can still use the app without persistent storage.
-    }
+    if (_finished) return;
+    setState(() => _finished = true);
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_seen == true) return widget.child;
+    if (!widget.enabled || _finished) return widget.child;
     if (MediaQuery.disableAnimationsOf(context)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _finish();
       });
       return widget.child;
-    }
-    if (_seen == null) {
-      return const Scaffold(
-        backgroundColor: Color(0xFFF7FAF5),
-        body: Center(child: Brand(size: 100)),
-      );
     }
     return IntroVideo(onFinished: _finish);
   }
@@ -104,7 +54,7 @@ class IntroVideo extends StatefulWidget {
 }
 
 class _IntroVideoState extends State<IntroVideo>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   VideoPlayerController? _video;
   late final AnimationController _animation;
   Timer? _watchdog;
@@ -115,6 +65,7 @@ class _IntroVideoState extends State<IntroVideo>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _animation =
         AnimationController(vsync: this, duration: const Duration(seconds: 5))
           ..addStatusListener((status) {
@@ -171,7 +122,19 @@ class _IntroVideoState extends State<IntroVideo>
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final video = _video;
+    if (video == null || !video.value.isInitialized || _finished) return;
+    if (state == AppLifecycleState.resumed) {
+      unawaited(video.play().catchError((_) {}));
+    } else {
+      unawaited(video.pause().catchError((_) {}));
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _watchdog?.cancel();
     _animation.dispose();
     _video?.removeListener(_onVideoChanged);

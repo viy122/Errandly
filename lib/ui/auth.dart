@@ -199,7 +199,9 @@ class _AuthFormState extends State<AuthForm> {
   }
 
   Future<void> submit() async {
-    if (!demoLogin && !form.currentState!.validate()) {
+    if (widget.store.busy) return;
+    FocusScope.of(context).unfocus();
+    if (!demoLogin && !validateAndReveal(form)) {
       return;
     }
     if (widget.signup && (!agreed || !identityId)) {
@@ -411,7 +413,7 @@ class _AuthFormState extends State<AuthForm> {
                   const Padding(
                     padding: EdgeInsets.all(24),
                     child: Text(
-                      'Community terms & privacy\n\nUse your own identity. Meet in public, well-lit places. Keep payments inside Errandly. Treat other users with respect.\n\nContact details are private by default. The connected app saves data in its MySQL database through an authenticated API. Verification, file attachments and payments are still simulated. Use sample information while testing.',
+                      'Community terms & privacy\n\nUse your own identity. Meet in public, well-lit places. Keep payments inside Errandly. Treat other users with respect.\n\nContact details are private by default. The connected app saves data in its MySQL database through an authenticated API. Receipt, item and delivery proof photos are saved. Identity checks, sample profile/ID attachments and payments are still simulated. Use sample information while testing.',
                     ),
                   ),
                 ),

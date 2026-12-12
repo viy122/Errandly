@@ -46,7 +46,7 @@ void main() {
         final anna = s.wallet.available;
         final ben = s.wallets['ben']!.available;
         s.post(e, 'Errandly Wallet');
-        expect(s.wallet.available, anna - 115);
+        expect(s.wallet.available, anna - 121);
         final funding = s.transactions.singleWhere(
           (t) =>
               t.note.contains('Buy supplies') && t.type == 'Purchase Funding',
@@ -54,7 +54,7 @@ void main() {
         expect(funding.amount, -50);
         expect(funding.currency, 'PHP');
         finish(s, e, cost);
-        expect(s.wallet.available, anna - 115);
+        expect(s.wallet.available, anna - 121);
         expect(s.wallets['ben']!.available, ben + 110);
         expect(s.pesoRefunds, closeTo(50 - cost, .00001));
         final reimbursement = s.transactions.where(
@@ -71,7 +71,7 @@ void main() {
         s.demo('ben');
         expect(s.reimbursements, cost);
         s.cashOut(110, '09171234567');
-        expect(s.transactions.first.note, contains('₱80'));
+        expect(s.transactions.first.note, contains('₱110'));
         expect(s.wallet.available, ben);
       },
     );
@@ -89,7 +89,7 @@ void main() {
             expire ? s.simulateExpiry(e) : s.cancel(e, 'No longer needed');
         refund();
         expect(s.wallet.available, before);
-        expect(s.wallet.refunds, 115);
+        expect(s.wallet.refunds, 121);
         expect(s.pesoRefunds, 50);
         expect(() => refund(), throwsStateError);
         expect(s.pesoRefunds, 50);
@@ -100,7 +100,7 @@ void main() {
     final s = ErrandStore()..demo('anna');
     addTearDown(s.dispose);
     final before = s.wallet.available;
-    final e = purchase(pesos: false);
+    final e = purchase(pesos: false)..storedServiceFee = 5;
     s.post(e, 'Errandly Wallet');
     expect(s.wallet.available, before - 165);
     s.cancel(e, 'No longer needed');
@@ -152,11 +152,11 @@ void main() {
       await enter('Item / purchase budget (₱)', '50');
       await enter('Runner payment (CY)', '110');
       await tester.pumpAndSettle();
-      expect(find.text('115 CY'), findsOneWidget);
-      expect(find.text('₱80'), findsOneWidget);
+      expect(find.text('121 CY'), findsOneWidget);
+      expect(find.text('₱110'), findsOneWidget);
       expect(find.textContaining('1 CY is used'), findsNothing);
       await press('Continue');
-      expect(find.text('115 CY'), findsOneWidget);
+      expect(find.text('121 CY'), findsOneWidget);
       final choices = find.byType(PurchasePaymentChoices);
       expect(choices, findsOneWidget);
       expect(
@@ -177,7 +177,7 @@ void main() {
       final before = s.wallet.available;
       await press('Secure payment & publish');
       expect(published, isTrue);
-      expect(s.wallet.available, before - 115);
+      expect(s.wallet.available, before - 121);
       expect(s.errands.first.pesoPurchase, isTrue);
       expect(tester.takeException(), isNull);
     },

@@ -2,6 +2,7 @@
 declare(strict_types=1);
 ini_set('display_errors','0'); // API responses stay JSON; diagnostics go to the PHP log.
 require_once __DIR__ . '/commands.php';
+require_once __DIR__ . '/retry_commands.php';
 require_once __DIR__ . '/map_services.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -70,6 +71,7 @@ try {
         query($db,'INSERT INTO users(id,email,password_hash,name,phone,location,bio,photo) VALUES(?,?,?,?,?,?,?,?)',
             [$user,$email,password_hash($password,PASSWORD_DEFAULT),textField($p,'name',120),$phone,textField($p,'location',255),textField($p,'bio',5000,true),!empty($p['photo']) ? 1 : 0]);
         query($db,'INSERT INTO wallets(user_id) VALUES(?)',[$user]);
+        query($db,'UPDATE users SET welcome_eligible=1 WHERE id=?',[$user]);
         $token = sessionToken($db,$user);
     } elseif ($action === 'demo') {
         requireDemo();
@@ -85,7 +87,7 @@ try {
         }
     }
     expire($db);
-    if (!in_array($action,['state','login','register','demo'],true)) command($db,$user,$action,$data,$multipart ? incomingProofFiles() : []);
+    if (!in_array($action,['state','login','register','demo'],true)) retrySafeCommand($db,$user,$action,$data,$multipart ? incomingProofFiles() : []);
     $state = snapshot($db,$user);
     $db->commit();
     echo json_encode(['state'=>$state,'token'=>$token],JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
@@ -98,5 +100,5 @@ try {
 } catch (Throwable $error) {
     if ($db && $db->inTransaction()) $db->rollBack();
     error_log('Errandly API: ' . $error->getMessage());
-    http_response_code(503); echo json_encode(['error'=>'Database service unavailable. Check MySQL and run api/setup.php.']);
+    http_response_code(503); echo json_encode(['error'=>'Service temporarily unavailable. Please try again.']);
 }

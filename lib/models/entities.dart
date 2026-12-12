@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'wallet_rates.dart';
+
 import 'proof_image.dart';
 import 'geo.dart';
 
@@ -72,8 +74,25 @@ class UserProfile {
       locationAllowed = false,
       photo = false;
   String phonePrivacy = 'Private', emailPrivacy = 'Private';
-  String get firstName => name.split(' ').first;
-  String get initials => name.split(' ').take(2).map((n) => n[0]).join();
+  List<String> get _nameWords => name
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((part) => part.isNotEmpty)
+      .toList();
+  String get firstName {
+    final parts = _nameWords;
+    return parts.isEmpty ? 'Friend' : parts.first;
+  }
+
+  String get initials {
+    final parts = _nameWords;
+    return parts.isEmpty
+        ? '?'
+        : parts
+              .take(2)
+              .map((part) => String.fromCharCode(part.runes.first))
+              .join();
+  }
 }
 
 enum ErrandStatus {
@@ -127,10 +146,13 @@ class Errand {
   final DateTime deadline, postedAt;
   final bool urgent;
   final bool pesoPurchase;
-  double get serviceFee => 5;
+  double? storedServiceFee;
+  double get serviceFee => storedServiceFee ?? WalletRates.serviceFee(fee);
+  double promoDiscount = 0, securedEarnings = 0;
 
   /// Coins secured; peso purchase funds are paid separately.
-  double get total => (pesoPurchase ? 0 : budget) + fee + serviceFee;
+  double get total =>
+      (pesoPurchase ? 0 : budget) + fee + serviceFee - promoDiscount;
   ErrandStatus status = ErrandStatus.posted;
   String? runnerId;
   int progress = -1;
@@ -169,8 +191,18 @@ class Errand {
 }
 
 class Wallet {
-  Wallet(this.available, {this.totalEarnings = 0});
-  double available, totalEarnings;
+  Wallet(
+    this.available, {
+    this.totalEarnings = 0,
+    this.withdrawable = 0,
+    this.promo = 0,
+  });
+  double available, totalEarnings, withdrawable, promo;
+  DateTime? promoExpiresAt;
+  double get activePromo =>
+      promoExpiresAt != null && promoExpiresAt!.isAfter(DateTime.now())
+      ? promo
+      : 0;
   double refunds = 0;
 }
 

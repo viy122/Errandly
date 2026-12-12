@@ -3,15 +3,16 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../models/entities.dart';
+import 'surface_motion.dart';
 
-const teal = Color(0xFF007A58);
-const forest = Color(0xFF073F31);
-const lime = Color(0xFFDDF477);
-const ink = Color(0xFF111817);
-const muted = Color(0xFF52615B);
-const canvas = Color(0xFFEEF2EF);
-const pale = Color(0xFFD5E9DC);
-const line = Color(0xFFA3B6A9);
+const teal = Color(0xFF315F4B);
+const forest = Color(0xFF234D3D);
+const lime = Color(0xFFD8EF8C);
+const ink = Color(0xFF202D26);
+const muted = Color(0xFF647166);
+const canvas = Color(0xFFF6F8F2);
+const pale = Color(0xFFEDF3DD);
+const line = Color(0xFFE0E7DC);
 const amber = Color(0xFFF2B544);
 
 void toast(BuildContext context, String text) {
@@ -149,27 +150,32 @@ class Panel extends StatelessWidget {
     required this.child,
     this.padding = 22,
     this.color = Colors.white,
+    this.interactive = false,
   });
+  final bool interactive;
   final Widget child;
   final double padding;
   final Color color;
   @override
-  Widget build(BuildContext context) => Container(
-    padding: EdgeInsets.all(padding),
-    decoration: BoxDecoration(
-      color: color,
-      borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: line),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x10111817),
-          blurRadius: 10,
-          offset: Offset(0, 4),
-        ),
-      ],
-    ),
-    child: Material(type: MaterialType.transparency, child: child),
-  );
+  Widget build(BuildContext context) {
+    final surface = Container(
+      padding: EdgeInsets.all(padding),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: line),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x08234D3D),
+            blurRadius: 22,
+            offset: Offset(0, 7),
+          ),
+        ],
+      ),
+      child: Material(type: MaterialType.transparency, child: child),
+    );
+    return interactive ? SurfaceMotion(child: surface) : surface;
+  }
 }
 
 class Tag extends StatelessWidget {
@@ -181,15 +187,15 @@ class Tag extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
     decoration: BoxDecoration(
-      color: color == teal ? teal : color.withValues(alpha: .14),
-      borderRadius: BorderRadius.circular(6),
-      border: Border.all(color: color.withValues(alpha: .35)),
+      color: color == teal ? pale : color.withValues(alpha: .10),
+      borderRadius: BorderRadius.circular(8),
+      border: Border.all(color: color.withValues(alpha: .08)),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (icon != null) ...[
-          Icon(icon, size: 12, color: color == teal ? Colors.white : color),
+          Icon(icon, size: 12, color: color == teal ? forest : color),
           const SizedBox(width: 4),
         ],
         Flexible(
@@ -200,7 +206,7 @@ class Tag extends StatelessWidget {
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w700,
-              color: color == teal ? Colors.white : color,
+              color: color == teal ? forest : color,
               letterSpacing: .3,
             ),
           ),
@@ -252,40 +258,63 @@ class DetailGrid extends StatelessWidget {
   );
 }
 
+/// Prevents a page title from repeating underneath its navigation header.
+/// Descriptions and trailing actions remain visible; standalone/modal pages
+/// keep their full titles because the scope wraps only the shell content.
+class PageHeadingScope extends InheritedWidget {
+  const PageHeadingScope({
+    super.key,
+    required this.compact,
+    required super.child,
+  });
+  final bool compact;
+  @override
+  bool updateShouldNotify(PageHeadingScope oldWidget) =>
+      compact != oldWidget.compact;
+}
+
 class PageTitle extends StatelessWidget {
   const PageTitle(this.title, this.subtitle, {super.key, this.trailing});
   final String title, subtitle;
   final Widget? trailing;
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 24),
-    child: Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 26,
-                  height: 1.2,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -.5,
+  Widget build(BuildContext context) {
+    final compact =
+        context
+            .dependOnInheritedWidgetOfExactType<PageHeadingScope>()
+            ?.compact ??
+        false;
+    return Padding(
+      padding: EdgeInsets.only(bottom: compact ? 16 : 24),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (!compact)
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 26,
+                      height: 1.2,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -.5,
+                    ),
+                  ),
+                if (!compact) const SizedBox(height: 6),
+                Text(
+                  subtitle,
+                  style: const TextStyle(color: muted, fontSize: 13),
                 ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                subtitle,
-                style: const TextStyle(color: muted, fontSize: 13),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        ?trailing,
-      ],
-    ),
-  );
+          ?trailing,
+        ],
+      ),
+    );
+  }
 }
 
 class Empty extends StatelessWidget {
@@ -323,6 +352,31 @@ class Empty extends StatelessWidget {
   );
 }
 
+/// Keeps validation actionable even when the submit button is far below it.
+bool validateAndReveal(GlobalKey<FormState> form) {
+  final invalid = form.currentState!.validateGranularly();
+  if (invalid.isEmpty) return true;
+  FocusManager.instance.primaryFocus?.unfocus();
+  revealAfterLayout(invalid.first.context);
+  return false;
+}
+
+void revealAfterLayout(BuildContext context) {
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!context.mounted) return;
+    unawaited(
+      Scrollable.ensureVisible(
+        context,
+        alignment: .10,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+      ),
+    );
+  });
+}
+
 Widget field(
   String label,
   TextEditingController controller, {
@@ -332,28 +386,81 @@ Widget field(
   String? hint,
   String? Function(String?)? validator,
   ValueChanged<String>? onChanged,
-}) => Padding(
-  padding: const EdgeInsets.only(bottom: 16),
-  child: TextFormField(
-    controller: controller,
-    maxLines: lines,
-    obscureText: password,
-    keyboardType: type,
-    onChanged: onChanged,
-    validator:
-        validator ??
-        (v) => v == null || v.trim().isEmpty ? 'Please enter $label' : null,
-    decoration: InputDecoration(labelText: label, hintText: hint),
-  ),
-);
+}) {
+  final check =
+      validator ??
+      (String? v) =>
+          v == null || v.trim().isEmpty ? 'Please enter $label' : null;
+  return Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: password
+        ? _PasswordInput(
+            label: label,
+            controller: controller,
+            validator: check,
+            onChanged: onChanged,
+          )
+        : TextFormField(
+            controller: controller,
+            maxLines: lines,
+            keyboardType: type,
+            onChanged: onChanged,
+            validator: check,
+            decoration: InputDecoration(labelText: label, hintText: hint),
+          ),
+  );
+}
+
+class _PasswordInput extends StatefulWidget {
+  const _PasswordInput({
+    required this.label,
+    required this.controller,
+    required this.validator,
+    this.onChanged,
+  });
+  final String label;
+  final TextEditingController controller;
+  final String? Function(String?) validator;
+  final ValueChanged<String>? onChanged;
+  @override
+  State<_PasswordInput> createState() => _PasswordInputState();
+}
+
+class _PasswordInputState extends State<_PasswordInput> {
+  bool obscure = true;
+  @override
+  Widget build(BuildContext context) => TextFormField(
+    controller: widget.controller,
+    obscureText: obscure,
+    keyboardType: TextInputType.visiblePassword,
+    autocorrect: false,
+    enableSuggestions: false,
+    validator: widget.validator,
+    onChanged: widget.onChanged,
+    decoration: InputDecoration(
+      labelText: widget.label,
+      suffixIcon: IconButton(
+        tooltip: obscure ? 'Show password' : 'Hide password',
+        onPressed: () => setState(() => obscure = !obscure),
+        icon: Icon(
+          obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+          size: 20,
+        ),
+      ),
+    ),
+  );
+}
+
 Widget select(
   String label,
   String value,
   List<String> values,
-  ValueChanged<String?> changed,
-) => Padding(
-  padding: const EdgeInsets.only(bottom: 16),
+  ValueChanged<String?>? changed, {
+  Key? key,
+}) => Padding(
+  padding: const EdgeInsets.only(bottom: 12),
   child: DropdownButtonFormField<String>(
+    key: key,
     initialValue: value,
     isExpanded: true,
     items: values

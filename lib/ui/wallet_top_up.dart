@@ -223,7 +223,7 @@ class _WalletTopUpState extends State<WalletTopUp> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      for (final amount in [50.0, 100.0, 200.0, 500.0])
+                      for (final amount in [100.0, 200.0, 500.0, 1000.0])
                         ChoiceChip(
                           label: Text('₱${money(amount)}'),
                           selected: pesos == amount,
@@ -265,6 +265,7 @@ class _WalletTopUpState extends State<WalletTopUp> {
                   padding: 14,
                   child: Column(
                     children: [
+                      infoRow('Processing fee (test mode)', '₱0'),
                       infoRow('You pay in pesos', '₱${money(pesos)}'),
                       infoRow(
                         'Coins added to wallet',

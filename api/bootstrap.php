@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 date_default_timezone_set('UTC');
+require_once __DIR__ . '/business_model.php';
 
 function config(): array {
     static $config;
@@ -67,9 +68,11 @@ function history(PDO $db, string $id, int $step): void {
 function refund(PDO $db, array $e, string $status): void {
     walletLocks($db, [$e['owner_id']]);
     $pesoPurchase = $e['budget_currency'] === 'PHP';
-    $total = ($pesoPurchase ? 0 : (float)$e['budget']) + (float)$e['fee'] + (float)$e['service_fee'];
+    $total = ($pesoPurchase ? 0 : (float)$e['budget']) + (float)$e['fee'] + (float)$e['service_fee'] - (float)$e['promo_discount'];
     query($db, 'UPDATE errands SET status=? WHERE id=?', [$status,$e['id']]);
     query($db, 'UPDATE wallets SET available=available+?, refunds=refunds+? WHERE user_id=?', [$total,$total,$e['owner_id']]);
+    restoreEarnings($db,$e,$total);
+    restorePromo($db,$e);
     ledger($db, $e['owner_id'], 'Refund', $total, $e['title'] . ' • ' . $status, $e['id']);
     if ($pesoPurchase && (float)$e['budget'] > 0) {
         ledger($db, $e['owner_id'], 'Refund', (float)$e['budget'], $e['title'] . ' • simulated peso refund • ' . $status, $e['id'], 'PHP');
@@ -97,10 +100,12 @@ function settleCancellation(PDO $db, array $e, float $compensation, string $revi
     $cost = $e['actual_cost'] === null ? 0.0 : (float)$e['actual_cost'];
     if ($cost > 0 && (!$e['receipt'] || !$e['item_photo'])) fail('Purchase proof must be reviewed before reimbursement.');
     $pesoPurchase = $e['budget_currency'] === 'PHP';
-    $coins = round(($pesoPurchase ? 0 : (float)$e['budget']-$cost) + (float)$e['fee'] + (float)$e['service_fee'] - $compensation,2);
+    $coins = round(($pesoPurchase ? 0 : (float)$e['budget']-$cost) + (float)$e['fee'] + (float)$e['service_fee'] - (float)$e['promo_discount'] - $compensation,2);
     $purchaseRefund = $pesoPurchase ? round((float)$e['budget']-$cost,2) : 0.0;
     query($db,"UPDATE errands SET status='cancelled',cancel_requested_by=NULL,cancel_requested_at=NULL,cancel_reviewed_by=?,cancel_refund_coins=?,cancel_refund_purchase=?,cancel_runner_payment=? WHERE id=?",[$reviewer,$coins,$purchaseRefund,$compensation,$e['id']]);
     query($db,'UPDATE wallets SET available=available+?,refunds=refunds+? WHERE user_id=?',[$coins,$coins,$e['owner_id']]);
+    restoreEarnings($db,$e,$coins);
+    restorePromo($db,$e);
     ledger($db,$e['owner_id'],'Refund',$coins,$e['title'] . ' • cancellation • reviewed by ' . $reviewer,$e['id']);
     if ($purchaseRefund > 0) ledger($db,$e['owner_id'],'Refund',$purchaseRefund,$e['title'] . ' • cancellation • simulated peso refund',$e['id'],'PHP');
     if ($cost > 0) {
@@ -109,7 +114,7 @@ function settleCancellation(PDO $db, array $e, float $compensation, string $revi
         ledger($db,$e['runner_id'],'Purchase Reimbursement',$cost,$e['title'] . ' • cancellation • ' . ($pesoPurchase ? 'simulated peso transfer' : 'original secured coins'),$e['id'],$pesoPurchase ? 'PHP' : 'CY');
     }
     if ($compensation > 0) {
-        query($db,'UPDATE wallets SET available=available+?,total_earnings=total_earnings+? WHERE user_id=?',[$compensation,$compensation,$e['runner_id']]);
+        query($db,'UPDATE wallets SET available=available+?,total_earnings=total_earnings+?,withdrawable=withdrawable+? WHERE user_id=?',[$compensation,$compensation,$compensation,$e['runner_id']]);
         ledger($db,$e['runner_id'],'Runner Earnings',$compensation,$e['title'] . ' • cancellation compensation',$e['id']);
     }
     closeCancellationReports($db,$e['id'],'Resolved');
@@ -163,7 +168,7 @@ function snapshot(PDO $db, string $user): array {
         $errands[] = ['id'=>$e['id'], 'ownerId'=>$e['owner_id'], 'runnerId'=>$e['runner_id'],
             'title'=>$e['title'], 'category'=>$e['category'], 'description'=>$e['description'],
             'pickup'=>$e['pickup'], 'destination'=>$e['destination'], 'area'=>$e['area'], 'transport'=>$e['transport'],
-            'instructions'=>$e['instructions'], 'budget'=>(float)$e['budget'], 'budgetCurrency'=>$e['budget_currency'], 'fee'=>(float)$e['fee'],
+            'instructions'=>$e['instructions'], 'budget'=>(float)$e['budget'], 'budgetCurrency'=>$e['budget_currency'], 'fee'=>(float)$e['fee'], 'serviceFee'=>(float)$e['service_fee'], 'promoDiscount'=>(float)$e['promo_discount'], 'securedEarnings'=>(float)$e['secured_earnings'],
             'distance'=>(float)$e['distance'], 'deadline'=>iso($e['deadline']), 'postedAt'=>iso($e['posted_at']),
             'pickupPoint'=>$e['pickup_lat']===null?null:['lat'=>(float)$e['pickup_lat'],'lon'=>(float)$e['pickup_lon']],
             'destinationPoint'=>$e['destination_lat']===null?null:['lat'=>(float)$e['destination_lat'],'lon'=>(float)$e['destination_lon']],
@@ -197,7 +202,7 @@ function snapshot(PDO $db, string $user): array {
         $key = ['friend'=>'friends','favorite'=>'favorites','blocked'=>'blocked'][$r['type']]; $links[$key][] = $r['target_id'];
     }
     return array_merge(['currentId'=>$user, 'demo'=>config()['demo'], 'support'=>isSupportUser($user), 'users'=>$profiles,'errands'=>$errands,
-        'wallet'=>['available'=>(float)$w['available'],'totalEarnings'=>(float)$w['total_earnings'],'refunds'=>(float)$w['refunds']],
+        'wallet'=>['withdrawable'=>min((float)$w['available'],(float)$w['withdrawable']),'promo'=>promoBalance($db,$user),'promoExpiresAt'=>iso(query($db,'SELECT expires_at FROM welcome_claims WHERE user_id=?',[$user])->fetchColumn() ?: null),'available'=>(float)$w['available'],'totalEarnings'=>(float)$w['total_earnings'],'refunds'=>(float)$w['refunds']],
         'transactions'=>$entries,'notifications'=>$notices,'messages'=>$messages,'reviews'=>$reviews,'reports'=>$reports,
         'saved'=>query($db,'SELECT errand_id FROM saved_errands WHERE user_id=?',[$user])->fetchAll(PDO::FETCH_COLUMN)],$links);
 }

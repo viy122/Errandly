@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/entities.dart';
 import '../state/errand_store.dart';
 import 'components.dart';
+import 'wallet_surface.dart';
 import 'role_dashboard.dart';
 import 'errand_card.dart';
 import 'feed_sort.dart';
@@ -388,7 +389,7 @@ class _MarketplaceState extends State<Marketplace> {
     padding: EdgeInsets.all(small ? 22 : 28),
     decoration: BoxDecoration(
       color: pale,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(24),
       border: Border.all(color: line),
     ),
     child: Row(
@@ -451,12 +452,8 @@ class _MarketplaceState extends State<Marketplace> {
   Widget rail() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Container(
+      WalletSurface(
         padding: const EdgeInsets.all(23),
-        decoration: BoxDecoration(
-          color: teal,
-          borderRadius: BorderRadius.circular(16),
-        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -722,27 +719,26 @@ class _MarketplaceState extends State<Marketplace> {
                       const SizedBox(height: 16),
                     ],
                     if (!widget.savedOnly) browseScope(),
-                    if (!small || widget.savedOnly)
-                      Row(
-                        key: feedKey,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              widget.savedOnly
-                                  ? 'Saved for later'
-                                  : 'Available errands',
-                              style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -.4,
-                              ),
+                    Row(
+                      key: feedKey,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            widget.savedOnly
+                                ? 'Saved for later'
+                                : 'Available errands',
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -.4,
                             ),
                           ),
-                          const SizedBox(width: 9),
-                          Tag('${list.length} errands', color: muted),
-                        ],
-                      ),
-                    if (!small || widget.savedOnly) const SizedBox(height: 16),
+                        ),
+                        const SizedBox(width: 9),
+                        Tag('${list.length} errands', color: muted),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
                     TextField(
                       onChanged: (v) => setState(() => query = v),
                       decoration: const InputDecoration(

@@ -154,8 +154,8 @@ void main() {
     );
     await tapVisible(tester, find.byKey(ValueKey('receipt-${entry.id}')));
     expect(find.byType(TransactionReceipt), findsOneWidget);
-    expect(find.text('110 CY'), findsWidgets);
-    expect(find.text('₱100'), findsOneWidget);
+    expect(find.text('100 CY'), findsWidgets);
+    expect(find.text('₱100'), findsNWidgets(2));
     expect(find.text(entry.id), findsOneWidget);
     expect(s.wallet.available, balance);
     await tester.tap(find.byTooltip('Close receipt'));
@@ -219,7 +219,7 @@ void main() {
     );
     expect(find.text('Peso payment'), findsNothing);
     expect(find.text('₱100'), findsNothing);
-    expect(find.text('At current cash-out rate'), findsOneWidget);
+    expect(find.text('Peso equivalent (1 CY = ₱1)'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -375,8 +375,8 @@ void main() {
       expect(find.text('One account. Two ways to help.'), findsOneWidget);
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
-      expect(find.text('₱100 → 110 CY'), findsOneWidget);
-      expect(find.text('Cash out 110 CY → ₱80'), findsOneWidget);
+      expect(find.text('₱100 → 100 CY'), findsOneWidget);
+      expect(find.text('Cash out 100 CY → ₱100'), findsOneWidget);
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
       expect(find.text('3. Requester confirms'), findsOneWidget);

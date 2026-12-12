@@ -67,7 +67,7 @@ void main() {
       await tester.pumpAndSettle();
       await tapVisible(tester, 'Continue with Debit / Credit Card');
       expect(store.wallet.available, before);
-      expect(find.text('220 CY'), findsOneWidget);
+      expect(find.text('200 CY'), findsOneWidget);
       await tapVisible(tester, 'Edit top up');
       expect(find.text('Continue with Debit / Credit Card'), findsOneWidget);
       await tapVisible(tester, 'Continue with Debit / Credit Card');
@@ -75,14 +75,14 @@ void main() {
       expect(find.byType(PrintedTopUpReceipt), findsOneWidget);
       expect(tester.getSize(find.byType(PrintedTopUpReceipt)).height, 873);
       expect(find.text('SIMULATED RECEIPT'), findsOneWidget);
-      expect(store.wallet.available, before + 220);
+      expect(store.wallet.available, before + 200);
       expect(store.transactions.first.note, 'Card Simulation • ₱200');
       expect(tester.takeException(), isNull);
       await tapVisible(tester, 'Print again');
-      expect(store.wallet.available, before + 220);
+      expect(store.wallet.available, before + 200);
       await tapVisible(tester, 'Done');
       expect(find.byType(WalletTopUp), findsNothing);
-      expect(store.wallet.available, before + 220);
+      expect(store.wallet.available, before + 200);
     },
   );
 
@@ -121,7 +121,7 @@ void main() {
       store.result.complete();
       await tester.pumpAndSettle();
       expect(store.calls, 2);
-      expect(store.wallet.available, before + 110);
+      expect(store.wallet.available, before + 100);
       expect(find.byType(PrintedTopUpReceipt), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
@@ -186,7 +186,7 @@ void main() {
       expect(halfway, lessThan(0));
       await tester.pumpAndSettle();
       expect(tester.widget<FractionalTranslation>(paper).translation.dy, 0);
-      expect(store.wallet.available, before + 110);
+      expect(store.wallet.available, before + 100);
       expect(
         store.transactions
             .where(
@@ -195,7 +195,7 @@ void main() {
             )
             .first
             .amount,
-        110,
+        100,
       );
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());

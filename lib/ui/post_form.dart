@@ -11,6 +11,7 @@ import '../models/geo.dart';
 import 'map_point_picker.dart';
 import 'errand_map.dart';
 import 'payment_choices.dart';
+import 'layout_widgets.dart';
 
 class PostForm extends StatefulWidget {
   const PostForm({super.key, required this.store, required this.onPublished});
@@ -30,6 +31,7 @@ class _PostFormState extends State<PostForm> {
   late final String _draftOwner;
   String _postId = 'e${DateTime.now().microsecondsSinceEpoch}';
   final form = GlobalKey<FormState>();
+  final progressHeading = GlobalKey();
   final title = TextEditingController(),
       description = TextEditingController(),
       instructions = TextEditingController(),
@@ -219,7 +221,9 @@ class _PostFormState extends State<PostForm> {
     return value != null && value.isFinite && value >= 0 ? value : 0;
   }
 
-  double get total => parsedAmount(fee.text) + 5;
+  double get service => WalletRates.serviceFee(parsedAmount(fee.text));
+  double get promo => widget.store.wallet.activePromo.clamp(0, 5).toDouble();
+  double get total => parsedAmount(fee.text) + service - promo;
   @override
   void dispose() {
     _draftTimer?.cancel();
@@ -242,15 +246,17 @@ class _PostFormState extends State<PostForm> {
 
   void next() {
     if (routeWorking) return;
-    if (!form.currentState!.validate()) {
+    if (!validateAndReveal(form)) {
       return;
     }
     if (!deadlineAt.isAfter(DateTime.now())) {
       toast(context, 'Choose a future deadline.');
       return;
     }
+    FocusScope.of(context).unfocus();
     setState(() => step++);
     _changed();
+    revealAfterLayout(progressHeading.currentContext!);
   }
 
   Future<void> publish() async {
@@ -297,7 +303,7 @@ class _PostFormState extends State<PostForm> {
       instructions: instructions.text.trim().isEmpty
           ? 'Message me on arrival, please.'
           : instructions.text.trim(),
-    );
+    )..promoDiscount = promo;
     if (await attempt(
       context,
       () => widget.store.post(e, payment, budgetMethod: budgetPayment),
@@ -458,41 +464,10 @@ class _PostFormState extends State<PostForm> {
               ),
             ],
           ),
-          Row(
-            children: List.generate(
-              3,
-              (i) => Expanded(
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 15,
-                      backgroundColor: i <= step ? teal : pale,
-                      child: Text(
-                        '${i + 1}',
-                        style: TextStyle(
-                          color: i <= step ? Colors.white : muted,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        ['The errand', 'Your budget', 'Secure payment'][i],
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: i == step ? teal : muted,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 25),
+          FormStepProgress(key: progressHeading, step: step),
+          const SizedBox(height: 18),
           Panel(
+            padding: MediaQuery.sizeOf(context).width < 650 ? 16 : 24,
             child: Form(
               key: form,
               child: Column(
@@ -509,7 +484,7 @@ class _PostFormState extends State<PostForm> {
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 18),
                   if (step == 0) ...[
                     if (widget.store.preferredRunnerId != null) ...[
                       note(
@@ -518,6 +493,10 @@ class _PostFormState extends State<PostForm> {
                       ),
                       const SizedBox(height: 16),
                     ],
+                    const SectionHeading(
+                      'Errand essentials',
+                      icon: Icons.edit_note_outlined,
+                    ),
                     field('Errand title', title, hint: 'e.g. Buy 1 Yellow Pad'),
                     select('Category', category, categories.skip(1).toList(), (
                       v,
@@ -530,6 +509,10 @@ class _PostFormState extends State<PostForm> {
                       description,
                       lines: 3,
                       hint: 'What should your runner know?',
+                    ),
+                    const SectionHeading(
+                      'Pickup & delivery',
+                      icon: Icons.route_outlined,
                     ),
                     field(
                       'Pickup address',
@@ -577,6 +560,10 @@ class _PostFormState extends State<PostForm> {
                       ),
                     ),
                     const SizedBox(height: 12),
+                    const SectionHeading(
+                      'Travel & timing',
+                      icon: Icons.schedule_outlined,
+                    ),
                     field(
                       'Listing area / city',
                       area,
@@ -714,6 +701,10 @@ class _PostFormState extends State<PostForm> {
                     ),
                   ],
                   if (step == 1) ...[
+                    const SectionHeading(
+                      'Set your amounts',
+                      icon: Icons.account_balance_wallet_outlined,
+                    ),
                     field(
                       'Item / purchase budget (₱)',
                       budget,
@@ -750,7 +741,15 @@ class _PostFormState extends State<PostForm> {
                       'Runner cash-out value',
                       '₱${money(WalletRates.pesosForCashOut(parsedAmount(fee.text)))}',
                     ),
-                    infoRow('Errandly service fee', '5 CY'),
+                    infoRow(
+                      'Service fee (10%, min 5 CY)',
+                      '${money(service)} CY',
+                    ),
+                    if (promo > 0)
+                      infoRow(
+                        'Welcome promo discount',
+                        '-${money(promo)} credits',
+                      ),
                     const Divider(),
                     infoRow(
                       'Coins to secure',
@@ -774,6 +773,15 @@ class _PostFormState extends State<PostForm> {
                       child: Column(
                         children: [
                           infoRow('Your errand', title.text),
+                          infoRow(
+                            'Service fee (10%, min 5 CY)',
+                            '${money(service)} CY',
+                          ),
+                          if (promo > 0)
+                            infoRow(
+                              'Welcome promo discount',
+                              '-${money(promo)} credits',
+                            ),
                           infoRow(
                             'Coins to secure',
                             '${money(total)} CY',
@@ -812,8 +820,10 @@ class _PostFormState extends State<PostForm> {
                       if (step > 0) ...[
                         OutlinedButton(
                           onPressed: () {
+                            FocusScope.of(context).unfocus();
                             setState(() => step--);
                             _changed();
+                            revealAfterLayout(progressHeading.currentContext!);
                           },
                           child: const Text('Back'),
                         ),

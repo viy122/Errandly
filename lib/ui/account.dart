@@ -4,6 +4,7 @@ import '../models/entities.dart';
 import '../models/wallet_rates.dart';
 import '../state/errand_store.dart';
 import 'components.dart';
+import 'wallet_surface.dart';
 import 'intro.dart';
 import 'details.dart';
 import 'wallet_top_up.dart';
@@ -28,6 +29,7 @@ class _WalletPageState extends State<WalletPage> {
           (t) =>
               t.userId == s.currentId &&
               (allActivity ||
+                  t.currency == 'PRM' ||
                   (s.runnerMode
                           ? const {
                               'Runner Earnings',
@@ -59,12 +61,8 @@ class _WalletPageState extends State<WalletPage> {
         ),
         LayoutBuilder(
           builder: (context, box) {
-            final balance = Container(
+            final balance = WalletSurface(
               padding: const EdgeInsets.all(28),
-              decoration: BoxDecoration(
-                color: teal,
-                borderRadius: BorderRadius.circular(16),
-              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -98,8 +96,8 @@ class _WalletPageState extends State<WalletPage> {
                     children: [
                       FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: teal,
+                          backgroundColor: lime,
+                          foregroundColor: forest,
                         ),
                         onPressed: () =>
                             openWalletAction(context, s, cashout: s.runnerMode),
@@ -112,6 +110,7 @@ class _WalletPageState extends State<WalletPage> {
                       OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
                           foregroundColor: Colors.white,
+                          backgroundColor: Colors.transparent,
                           side: const BorderSide(color: Color(0xFF78A798)),
                         ),
                         onPressed: () => openWalletAction(
@@ -135,8 +134,8 @@ class _WalletPageState extends State<WalletPage> {
                 children: [
                   if (s.runnerMode) ...[
                     infoRow(
-                      'Cash-out value of available coins',
-                      '₱${money(WalletRates.pesosForCashOut(s.wallet.available))}',
+                      'Peso value of withdrawable earnings',
+                      '₱${money(WalletRates.pesosForCashOut(s.wallet.withdrawable))}',
                     ),
                     infoRow('Pending earnings', '${money(s.pending)} CY'),
                     infoRow(
@@ -164,6 +163,25 @@ class _WalletPageState extends State<WalletPage> {
                     infoRow('Peso refunds sent', '₱${money(s.pesoRefunds)}'),
                   ],
                   const Divider(),
+                  infoRow(
+                    'Withdrawable earnings',
+                    '${money(s.wallet.withdrawable)} CY',
+                  ),
+                  infoRow(
+                    'Promo credits (service fees only)',
+                    '${money(s.wallet.activePromo)} credits',
+                  ),
+                  if (s.wallet.promoExpiresAt != null &&
+                      s.wallet.activePromo > 0)
+                    Text(
+                      'Promo expires ${s.wallet.promoExpiresAt!.month}/${s.wallet.promoExpiresAt!.day}/${s.wallet.promoExpiresAt!.year}. Max 5 credits per errand.',
+                      style: const TextStyle(color: muted, fontSize: 11),
+                    ),
+                  Text(
+                    'Top-ups and promo credits cannot be cashed out. Existing unclassified balances remain spendable.',
+                    style: const TextStyle(color: muted, fontSize: 11),
+                  ),
+                  const SizedBox(height: 8),
                   Text(
                     s.runnerMode
                         ? 'Coin earnings become available after confirmation. Purchase reimbursements are separate simulated peso transfers; they do not enter your coin balance.'
@@ -190,7 +208,7 @@ class _WalletPageState extends State<WalletPage> {
         ),
         const SizedBox(height: 20),
         note(
-          'Buy ${money(WalletRates.topUpCoins)} CY for ₱${money(WalletRates.topUpPesos)}. Cash out ${money(WalletRates.cashOutCoins)} CY for ₱${money(WalletRates.cashOutPesos)}. Purchase reimbursements remain in pesos with no conversion deduction. Transactions are simulated.',
+          '1 CY = ₱1. Minimum top-up and cash-out: ₱100. Service fee: 10% of runner fee, minimum 5 CY; purchase budget stays separate. Processing fee is ₱0 in test mode. Live provider fees will be shown before confirmation. Welcome reward: 5 promo credits for the first 200 eligible verified new accounts, valid for 30 days. Transactions are simulated.',
           icon: Icons.swap_horiz,
         ),
         const SizedBox(height: 28),
@@ -277,7 +295,7 @@ class _WalletPageState extends State<WalletPage> {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(
-                          '${t.amount > 0 ? '+' : '−'}${t.currency == 'PHP' ? '₱${money(t.amount.abs())}' : '${money(t.amount.abs())} CY'}',
+                          '${t.amount > 0 ? '+' : '−'}${t.currency == 'PHP' ? '₱${money(t.amount.abs())}' : '${money(t.amount.abs())} ${t.currency == 'PRM' ? 'credits' : 'CY'}'}',
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
                             color: t.amount > 0 ? teal : ink,
@@ -328,7 +346,7 @@ class WalletAction extends StatefulWidget {
 }
 
 class _WalletActionState extends State<WalletAction> {
-  final amount = TextEditingController(text: '110'),
+  final amount = TextEditingController(text: '100'),
       phone = TextEditingController();
   bool confirm = false;
 
@@ -357,8 +375,8 @@ class _WalletActionState extends State<WalletAction> {
             '${money(WalletRates.cashOutCoins)} CY → ₱${money(WalletRates.cashOutPesos)}. Simulated GCash transfer.',
           ),
           infoRow(
-            'Available balance',
-            '${money(widget.store.wallet.available)} CY',
+            'Withdrawable earnings',
+            '${money(widget.store.wallet.withdrawable)} CY',
           ),
           const SizedBox(height: 14),
           if (!confirm) ...[
@@ -370,6 +388,7 @@ class _WalletActionState extends State<WalletAction> {
             ),
             field('GCash number', phone, type: TextInputType.phone),
           ],
+          infoRow('Processing fee (test mode)', '₱0'),
           infoRow('Cash out', '${money(coins)} CY'),
           infoRow(
             'You receive in pesos',
@@ -385,11 +404,12 @@ class _WalletActionState extends State<WalletAction> {
             onPressed: () async {
               if (!confirm) {
                 if (!coins.isFinite ||
-                    coins <= 0 ||
+                    coins < 100 ||
+                    coins > widget.store.wallet.withdrawable ||
                     coins > widget.store.wallet.available) {
                   toast(
                     context,
-                    'Enter an amount within your available balance.',
+                    'Cash out at least 100 CY, within your withdrawable earnings.',
                   );
                   return;
                 }
@@ -594,6 +614,93 @@ class _ProfilePageState extends State<ProfilePage> {
       children: [
         const PageTitle('My profile', 'Your community starts with you.'),
         Panel(
+          color: const Color(0xFFFAFCF6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Avatar(u, size: 60),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          u.name,
+                          style: const TextStyle(
+                            fontSize: 21,
+                            height: 1.2,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 7),
+                        Tag(
+                          u.verified ? 'Verified User' : 'Verification pending',
+                          icon: u.verified
+                              ? Icons.verified
+                              : Icons.shield_outlined,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text(
+                u.bio,
+                style: const TextStyle(color: muted, fontSize: 12, height: 1.6),
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 16,
+                runSpacing: 8,
+                children: [
+                  Text(
+                    '${u.rating.toStringAsFixed(1)} ★ · ${reviewList.length} reviews',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: forest,
+                    ),
+                  ),
+                  Text(
+                    '${u.completed} completed errands',
+                    style: const TextStyle(fontSize: 11, color: muted),
+                  ),
+                  const Text(
+                    'Member since 2026',
+                    style: TextStyle(fontSize: 11, color: muted),
+                  ),
+                ],
+              ),
+              const Divider(height: 26),
+              Row(
+                children: [
+                  const Icon(Icons.location_on_outlined, size: 15, color: teal),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      u.location,
+                      style: const TextStyle(color: muted, fontSize: 11),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerRight,
+                child: OutlinedButton.icon(
+                  onPressed: () => sheet(context, EditProfile(store: s)),
+                  icon: const Icon(Icons.edit_outlined, size: 16),
+                  label: const Text('Edit profile'),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        Panel(
           padding: 4,
           child: Column(
             children: [
@@ -616,7 +723,14 @@ class _ProfilePageState extends State<ProfilePage> {
               ])
                 ListTile(
                   key: ValueKey('profile-${entry.$1}'),
-                  leading: Icon(entry.$2, color: teal),
+                  leading: Container(
+                    padding: const EdgeInsets.all(9),
+                    decoration: BoxDecoration(
+                      color: pale,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(entry.$2, color: forest, size: 19),
+                  ),
                   title: Text(
                     entry.$1,
                     style: const TextStyle(
@@ -631,54 +745,6 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
         ),
         const SizedBox(height: 16),
-        Panel(
-          child: Column(
-            children: [
-              Avatar(u, size: 88),
-              const SizedBox(height: 16),
-              Text(
-                u.name,
-                style: const TextStyle(
-                  fontSize: 24,
-                  height: 1.2,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 9),
-              const Tag('Verified User', icon: Icons.verified),
-              const SizedBox(height: 14),
-              Text(
-                u.bio,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: muted, height: 1.6),
-              ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 22,
-                runSpacing: 10,
-                alignment: WrapAlignment.center,
-                children: [
-                  Text(
-                    '${u.rating.toStringAsFixed(1)} ★ · ${reviewList.length} reviews',
-                  ),
-                  Text('${u.completed} completed errands'),
-                  const Text('Member since 2026'),
-                ],
-              ),
-              const SizedBox(height: 20),
-              OutlinedButton.icon(
-                onPressed: () => sheet(context, EditProfile(store: s)),
-                icon: const Icon(Icons.edit_outlined, size: 16),
-                label: const Text('Edit profile'),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                u.location,
-                style: const TextStyle(color: muted, fontSize: 12),
-              ),
-            ],
-          ),
-        ),
         const SizedBox(height: 22),
         Wrap(
           spacing: 8,
@@ -776,24 +842,27 @@ class _ProfilePageState extends State<ProfilePage> {
                 'Phone visibility',
                 u.phonePrivacy,
                 ['Private', 'Friends Only', 'Public'],
-                (v) {
-                  u.phonePrivacy = v!;
-                  s.quietly(s.saveProfile);
-                },
+                s.busy
+                    ? null
+                    : (v) => s.quietly(
+                        () => s.saveProfile(changes: {'phonePrivacy': v!}),
+                      ),
+                key: ValueKey('phone-privacy-${s.busy}-${u.phonePrivacy}'),
               ),
               select(
                 'Email visibility',
                 u.emailPrivacy,
                 ['Private', 'Friends Only', 'Public'],
-                (v) {
-                  u.emailPrivacy = v!;
-                  s.quietly(s.saveProfile);
-                },
+                s.busy
+                    ? null
+                    : (v) => s.quietly(
+                        () => s.saveProfile(changes: {'emailPrivacy': v!}),
+                      ),
+                key: ValueKey('email-privacy-${s.busy}-${u.emailPrivacy}'),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 20),
         const SizedBox(height: 20),
         TextButton.icon(
           onPressed: () => openGuide(context),
@@ -901,14 +970,20 @@ class _EditProfileState extends State<EditProfile> {
                 toast(context, 'That email belongs to another account.');
                 return;
               }
-              final u = s.user;
-              u.name = name.text.trim();
-              u.email = email.text.trim();
-              u.phone = phone.text;
-              u.bio = bio.text;
-              u.location = area.text.trim();
-              u.photo = photo;
-              if (!await attempt(context, s.saveProfile) || !context.mounted) {
+              if (!await attempt(
+                    context,
+                    () => s.saveProfile(
+                      changes: {
+                        'name': name.text.trim(),
+                        'email': email.text.trim(),
+                        'phone': phone.text.trim(),
+                        'bio': bio.text,
+                        'location': area.text.trim(),
+                        'photo': photo,
+                      },
+                    ),
+                  ) ||
+                  !context.mounted) {
                 return;
               }
               Navigator.pop(context);
